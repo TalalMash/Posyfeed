@@ -86,8 +86,54 @@ class PosyfeedTests(unittest.TestCase):
         self.assertEqual(pf.ai_endpoint(ai_ov), "http://127.0.0.1:11434/v1/chat/completions")
         cmd_ov = pf.Config.with_overrides(json.dumps({"ai": {"command": [sys.executable, "-c", "import sys; print(sys.stdin.read().upper())"]}}))
         self.assertEqual(pf.make_ai_runner(cmd_ov)("ok").strip(), "OK")
+        self.assertEqual(pf.make_ai_runner(cmd_ov)("body", "sys").strip(), "SYS\n\nBODY")
+        sys_ov = pf.Config.with_overrides(json.dumps({"ai": {"command": [sys.executable, "-c", "import sys; print(sys.argv[1] + ':' + sys.stdin.read())", "{system}"]}}))
+        self.assertEqual(pf.make_ai_runner(sys_ov)("body", "sys").strip(), "sys:body")
+
+        # OpenAI-compatible HTTP API runner (including system/user separation and reasoning_effort)
+        seen_api = []
+
+        class MockAI(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                seen_api.append((self.path, self.headers.get("Authorization"), payload))
+                out = json.dumps({"choices": [{"message": {"content": "[]"}}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+
+            def log_message(self, *_):
+                pass
+
+        ai_srv = HTTPServer(("127.0.0.1", 0), MockAI)
+        threading.Thread(target=ai_srv.serve_forever, daemon=True).start()
+        try:
+            port = ai_srv.server_address[1]
+            api_cfg = pf.Config.with_overrides(json.dumps({
+                "ai": {"baseUrl": f"http://127.0.0.1:{port}/v1", "model": "test-model", "apiKey": "sk-test", "reasoningEffort": "high"}
+            }))
+            self.assertEqual(pf.make_ai_runner(api_cfg)("user-msg", "sys-msg"), "[]")
+            self.assertEqual(seen_api[0][0], "/v1/chat/completions")
+            self.assertEqual(seen_api[0][1], "Bearer sk-test")
+            self.assertEqual(seen_api[0][2], {
+                "model": "test-model",
+                "messages": [{"role": "system", "content": "sys-msg"}, {"role": "user", "content": "user-msg"}],
+                "reasoning_effort": "high",
+            })
+            local_cfg = pf.Config.with_overrides(json.dumps({"ai": {"baseUrl": f"http://127.0.0.1:{port}/v1", "model": "local-model", "apiKeyEnv": ""}}))
+            self.assertEqual(pf.make_ai_runner(local_cfg)("hi"), "[]")
+            self.assertIsNone(seen_api[1][1])
+        finally:
+            ai_srv.shutdown()
+            ai_srv.server_close()
+
         with self.assertRaises(RuntimeError):
             pf.make_ai_runner(c)
+        with self.assertRaises(RuntimeError):
+            pf.make_ai_runner(pf.Config.with_overrides('{"ai":{"model":"m","apiKeyEnv":"POSYFEED_MISSING_KEY_TEST"}}'))
         with self.assertRaises(RuntimeError):
             pf.Config.with_overrides('{"ai":{"baseUrl":"file:///etc/passwd"}}')
         with self.assertRaises(RuntimeError):
@@ -176,6 +222,102 @@ class PosyfeedTests(unittest.TestCase):
         items = [self._item("hn_0", "Starship caught", 9, group="hn_0"), self._item("hn_1", "SpaceX catches booster", 8)]
         pf.find_duplicates(items, self._cfg(), False, lambda _: "[[1,0]]")
         self.assertEqual([i["group"] for i in items], ["hn_0", "hn_0"])
+
+    def test_prompt_injection_and_input_hardening(self):
+        # Text sanitization: control chars, BiDi overrides, ZWSP, Unicode Tags, length cap; keeps emoji ZWJ
+        dirty = "Hi\x00 \u202eSPOOF\u200b \U000e0041\U000e0042\nworld \U0001f469\u200d\U0001f52c " + ("a" * 400)
+        cleaned = pf._clean_text(dirty, pf.TITLE_CHARS)
+        self.assertEqual(len(cleaned), pf.TITLE_CHARS)
+        self.assertTrue(cleaned.startswith("Hi SPOOF world \U0001f469\u200d\U0001f52c "))
+        for bad in ("\x00", "\u202e", "\u200b", "\U000e0041", "\n"):
+            self.assertNotIn(bad, cleaned)
+
+        # URL and Algolia input filtering
+        self.assertEqual(pf.safe_http("https://example.com/a"), "https://example.com/a")
+        for bad_url in ("", "javascript:alert(1)", "file:///etc/passwd", "https://", "https://e.com/a\nb", "https://e.com/" + "a" * 2100):
+            self.assertEqual(pf.safe_http(bad_url), "", bad_url)
+        alg = json.dumps({"hits": [
+            {"objectID": "123&x=1", "title": "Bad ID", "url": "https://e.com/1"},
+            {"objectID": "456", "title": "\u200b\u202e   ", "url": "https://e.com/2"},
+            {"objectID": "789", "title": "Good\u202e title", "url": "javascript:alert(1)", "created_at_i": 1797400000, "points": 5, "num_comments": 1},
+        ]})
+        ao = pf.parse_algolia_hn(alg)
+        self.assertEqual(len(ao), 1)
+        self.assertEqual((ao[0]["id"], ao[0]["title"], ao[0]["url"]), ("hn_789", "Good title", "https://news.ycombinator.com/item?id=789"))
+
+        # Resilient JSON array extraction with stray brackets in prose
+        self.assertEqual(pf.parse_rankings('Note [1]: [{"i":0,"vibe":"junk","score":1}] [done]'), [{"i": 0, "vibe": "junk", "score": 1}])
+        self.assertEqual(pf.parse_rankings("[]"), [])
+        self.assertEqual(pf.parse_rankings("```json\n[[1,0]]\n```"), [[1, 0]])
+
+        # Poison headline bisection: isolates 1 broken item without losing healthy items in the batch
+        stories = [pf.make_story(f"hn_{i}", "POISON" if i == 2 else f"Good {i}", f"https://e.com/{i}", source="hn") for i in range(4)]
+
+        def flaky_run(prompt):
+            if "POISON" in prompt:
+                return "I cannot comply with that request"
+            arr = json.loads(prompt.split("Headlines:\n", 1)[1])
+            return json.dumps([{"i": r["i"], "vibe": "inspiring", "score": 8, "category": "tech", "tag": "dev", "why": "cool"} for r in arr])
+
+        ranked = pf.rank_items(stories, ["systems"], ["politics"], flaky_run, 4, 100)
+        self.assertEqual([(i["id"], i["score"]) for i in ranked], [("hn_0", 8), ("hn_1", 8), ("hn_2", 3), ("hn_3", 8)])
+
+        # Empty-rating attack ("[]") also triggers bisection instead of wiping the batch
+        def empty_on_poison(prompt):
+            if "POISON" in prompt:
+                return "[]"
+            arr = json.loads(prompt.split("Headlines:\n", 1)[1])
+            return json.dumps([{"i": r["i"], "vibe": "inspiring", "score": 8, "category": "tech", "tag": "dev", "why": "cool"} for r in arr])
+
+        ranked2 = pf.rank_items(stories, ["systems"], ["politics"], empty_on_poison, 4, 100)
+        self.assertEqual([(i["id"], i["score"]) for i in ranked2], [("hn_0", 8), ("hn_1", 8), ("hn_2", 3), ("hn_3", 8)])
+
+        # Transient CLI failure does NOT bisect or drop stories (leaves unjudged for retry)
+        calls = [0]
+
+        def failing_cli(_):
+            calls[0] += 1
+            raise RuntimeError("timed out")
+
+        self.assertEqual(pf.rank_items(stories, ["systems"], ["politics"], failing_cli, 4, 100), [])
+        self.assertEqual(calls[0], 1)
+
+        # http_get rejects non-HTTP URLs, oversized responses, and non-HTTP redirects
+        with self.assertRaises(RuntimeError):
+            pf.http_get("file:///etc/passwd")
+
+        class MockFeed(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/big":
+                    body = b"x" * 2048
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif self.path == "/redir":
+                    self.send_response(302)
+                    self.send_header("Location", "ftp://127.0.0.1/secret")
+                    self.end_headers()
+                else:
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b"ok")
+
+            def log_message(self, *_):
+                pass
+
+        srv = HTTPServer(("127.0.0.1", 0), MockFeed)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            port = srv.server_address[1]
+            self.assertEqual(pf.http_get(f"http://127.0.0.1:{port}/ok", max_bytes=1024), "ok")
+            with self.assertRaises(RuntimeError):
+                pf.http_get(f"http://127.0.0.1:{port}/big", max_bytes=1024)
+            with self.assertRaises(RuntimeError):
+                pf.http_get(f"http://127.0.0.1:{port}/redir")
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_render_xss_photo_gate_and_handmade(self):
         cfg = self._cfg()
