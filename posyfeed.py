@@ -1174,8 +1174,8 @@ def build_prompt(stories, interests, avoid):
         '- "inspiring": makes this reader think "wow, that is cool", feel hopeful, admire the craft, or want to go build something. Examples: an impressive thing someone built, a major new tech or AI release, a breakthrough that works, a solid scientific discovery, clever or beautiful engineering, generous open-source work, a creative or playful project, a spark of curiosity or wonder, or how a remarkable piece of work was built or discovered.\n'
         '- "negative": involves harm, crime, theft, hacking or attacks, danger, fear, anger, conflict, loss, complaints, rants, drama, politics, culture-war debates, layoffs, lawsuits, outages, scandals, surveillance, or doom of any kind, even when the story is technical or important.\n'
         '- "junk": low-effort or newcomer-level content, however popular it is: desktop customization and "rice" screenshots, "look at my setup / battlestation / build" flexes, spec or benchmark bragging, memes, image-only showcases with no technical substance, hype or marketing-style titles, clickbait and listicles, "first time trying X" posts. A real project that explains how it works, shows a clever technique, or is open source is NOT junk, and neither are space, nature, science and engineering marvels, whose whole point is to be looked at.\n'
-        '- "neutral": everything else: routine minor release notes, dry comparisons, questions, plain explainers, mundane business news, opinions.\n'
-        'When unsure, choose "neutral", or "negative" if there is any hint of harm or conflict, or "junk" if it is clearly a flex or hype. The reader sees only the headline text, so titles too vague to say what is special, or not in English, are "neutral". Biographical profiles, tributes, and "the person who..." headlines (such as "The Man/Woman Who...", "Meet the...", "The Unsung/Forgotten...") framed around a person or their life story instead of explaining the actual mechanism, method, or discovery are "negative" or "neutral". Some headlines come with a "summary", the site\'s own description: use it to tell what the story really is and how solid it is. A dramatic or playful headline is fine when the summary shows real substance; mark a headline down when its summary does not back it up. Two exceptions to the vague-title rule: (1) a terse title announcing a major new AI model, open-weight model release, or flagship tech/software launch (especially from an official domain like blog.google, anthropic.com, mistral.ai, openai.com, huggingface.co, or github.com) is "inspiring", NOT vague or routine — only minor point updates (e.g. v1.2.0 or minor framework patches) stay "neutral"; (2) a genuinely cool space, rocket launch, astronomy, or rare engineering/hardware photo or clip (even with a brief title like a launch on 35mm film or a crisp nebula shot) may be "inspiring", and MUST use "tag":"photo" so the renderer only shows it if it gets high upvotes (desk setups, ricing, memes, and ordinary snapshots stay "junk" or "neutral"). Never use the tag "photo" for a written article. Products and models you have not heard of are simply newer than you: never mark a story down for that. Only clearly uplifting headlines are "inspiring".\n\n'
+        '- "neutral": everything else: routine patch or maintenance release notes, dry comparisons, questions, plain explainers, mundane business news, opinions.\n'
+        'When unsure, choose "neutral", or "negative" if there is any hint of harm or conflict, or "junk" if it is clearly a flex or hype. The reader sees only the headline text, so titles too vague to say what is special, or not in English, are "neutral". Biographical profiles, tributes, and "the person who..." headlines (such as "The Man/Woman Who...", "Meet the...", "The Unsung/Forgotten...") framed around a person or their life story instead of explaining the actual mechanism, method, or discovery are "negative" or "neutral". Some headlines come with a "summary", the site\'s own description: use it to tell what the story really is and how solid it is. A dramatic or playful headline is fine when the summary shows real substance; mark a headline down when its summary does not back it up. Two exceptions to the vague-title rule: (1) a terse title announcing a major new AI model, open-weight model release, or flagship tech/software launch (especially from an official domain like blog.google, anthropic.com, mistral.ai, openai.com, huggingface.co, or github.com), or a notable feature/series release (e.g. x.0, x.y, x.y.0, or a named series) of a foundational open-source project (codecs, kernels, compilers, languages, databases, browsers, media/3D/graphics/systems tools such as dav1d, FFmpeg, SQLite, PostgreSQL, Linux, Rust, Zig, Blender, Godot, QEMU, VLC) is "inspiring", NOT vague or routine — only bugfix/patch updates (e.g. v1.2.3, maintenance point releases, or routine web/JS package bumps) stay "neutral"; (2) a genuinely cool space, rocket launch, astronomy, or rare engineering/hardware photo or clip (even with a brief title like a launch on 35mm film or a crisp nebula shot) may be "inspiring", and MUST use "tag":"photo" so the renderer only shows it if it gets high upvotes (desk setups, ricing, memes, and ordinary snapshots stay "junk" or "neutral"). Never use the tag "photo" for a written article. Products and models you have not heard of are simply newer than you: never mark a story down for that. Only clearly uplifting headlines are "inspiring".\n\n'
         'Science must be well researched. "inspiring" science is a real measurement, proof, observation, material, or working method, or a treatment that succeeded in a proper human trial. Psychology, social science, nutrition, wellness and "study finds X is linked to Y" stories are "junk", and so are early, small, animal-only or lab-only results sold as a cure or a revolution. HN and Reddit headlines have no summary: do not mark a specific, concrete finding in physics, math, chemistry, biology, or materials "neutral" just because the headline alone cannot show the full study — only hold back vague, hyped, or medical claims when their substance is unclear.\n\n'
         "Also sort every headline into one category by what the story is about, not by where it was posted:\n"
         '- "ai": AI models, machine learning, and tools or demos whose point is AI.\n'
@@ -1465,43 +1465,62 @@ def render(items, cfg):
     page_rows = [r for r, _ in rows_with_eff]
     mixed_rows = mix_categories(rows_with_eff)
 
-    def initial_html():
-        if not mixed_rows:
-            return '<div class="empty">No stories yet.</div>'
-        out = []
-        for idx, row in enumerate(mixed_rows[:50], 1):
-            u = safe_http(row["url"]) or safe_http(row["commentsUrl"])
-            t = html.escape(row["title"], quote=True)
-            title_el = f'<a class="t" href="{html.escape(u, quote=True)}" target="_blank" rel="noopener noreferrer">{t}</a>' if u else f'<span class="t">{t}</span>'
-            dom = display_dom(row["url"])
-            dom_el = f'<span class="dom"> ({html.escape(dom, quote=True)})</span>' if dom else ""
-            when = row["posted"] if row["posted"] > 0 else row["ts"]
-            date_s = fmt_utc(when)
-            meta = [html.escape(src_name(row["source"]), quote=True)]
-            if date_s:
-                meta.append(date_s)
-            meta_html = " | ".join(meta)
-            if cu := safe_http(row["commentsUrl"]):
-                meta_html += f' | <a href="{html.escape(cu, quote=True)}" target="_blank" rel="noopener noreferrer" aria-label="{html.escape("Comments on " + row["title"], quote=True)}">comments</a>'
-            also_links = [(src_name(a["source"]), safe_http(a["url"])) for a in row.get("also", []) if safe_http(a["url"])]
-            if also_links:
-                meta_html += " | also on " + ", ".join(
-                    f'<a href="{html.escape(au, quote=True)}" target="_blank" rel="noopener noreferrer" aria-label="{html.escape("Also on " + an + ": " + row["title"], quote=True)}">{html.escape(an, quote=True)}</a>'
-                    for an, au in also_links
-                )
-            pts_attr = f' data-points="{row["points"]}"' if row["points"] >= 0 else ""
-            out.append(f'<div class="item" data-id="{html.escape(row["id"], quote=True)}"{pts_attr}><div class="rank">{idx}.</div><div class="main"><div class="line">{title_el}{dom_el}</div><div class="meta">{meta_html}</div></div></div>')
-        if len(mixed_rows) > 50:
-            left = len(mixed_rows) - 50
-            out.append(f'<button class="more" id="more" type="button">show {min(left, 50)} more ({left} left)</button>')
-        return "".join(out)
+    removed_rows = [removed_row(i) for i in removed]
+
+    def render_row_html(idx, row, include_id=True, show_why=False):
+        u = safe_http(row["url"]) or safe_http(row["commentsUrl"])
+        t = html.escape(row["title"], quote=True)
+        title_el = f'<a class="t" href="{html.escape(u, quote=True)}" target="_blank" rel="noopener noreferrer">{t}</a>' if u else f'<span class="t">{t}</span>'
+        dom = display_dom(row["url"])
+        dom_el = f'<span class="dom"> ({html.escape(dom, quote=True)})</span>' if dom else ""
+        when = row["posted"] if row["posted"] > 0 else row["ts"]
+        date_s = fmt_utc(when)
+        meta = [html.escape(src_name(row["source"]), quote=True)]
+        if date_s:
+            meta.append(date_s)
+        meta_html = " | ".join(meta)
+        if cu := safe_http(row["commentsUrl"]):
+            meta_html += f' | <a href="{html.escape(cu, quote=True)}" target="_blank" rel="noopener noreferrer" aria-label="{html.escape("Comments on " + row["title"], quote=True)}">comments</a>'
+        also_links = [(src_name(a["source"]), safe_http(a["url"])) for a in row.get("also", []) if safe_http(a["url"])]
+        if also_links:
+            meta_html += " | also on " + ", ".join(
+                f'<a href="{html.escape(au, quote=True)}" target="_blank" rel="noopener noreferrer" aria-label="{html.escape("Also on " + an + ": " + row["title"], quote=True)}">{html.escape(an, quote=True)}</a>'
+                for an, au in also_links
+            )
+        why_el = f'<div class="why">{html.escape(row.get("why") or "Filtered out", quote=True)}</div>' if show_why else ""
+        attrs = ""
+        if include_id:
+            attrs += f' data-id="{html.escape(row["id"], quote=True)}"'
+            if cat := row.get("category"):
+                attrs += f' data-cat="{html.escape(cat, quote=True)}"'
+            if row["points"] >= 0:
+                attrs += f' data-points="{row["points"]}"'
+        return f'<div class="item"{attrs}><div class="rank"><span>{idx}.</span></div><div class="main"><div class="line">{title_el}{dom_el}</div><div class="meta">{meta_html}</div>{why_el}</div></div>'
+
+    def chunked_html(rows_list, prefix, empty_msg, include_id=True, show_why=False, step=50):
+        if not rows_list:
+            return f'<div class="empty">{empty_msg}</div>'
+        chunks = [rows_list[i:i + step] for i in range(0, len(rows_list), step)]
+        parts, closes = [], 0
+        offset = 0
+        for ci, chunk in enumerate(chunks):
+            for row in chunk:
+                offset += 1
+                parts.append(render_row_html(offset, row, include_id=include_id, show_why=show_why))
+            left = len(rows_list) - offset
+            if left > 0:
+                cid = f"{prefix}-{ci + 1}"
+                parts.append(f'<input class="more-chk" id="{cid}" type="checkbox"><label class="more" for="{cid}">show {min(left, step)} more ({left} left)</label><div class="more-body">')
+                closes += 1
+        parts.append("</div>" * closes)
+        return "".join(parts)
 
     present_cats = {r.get("category", "") for r in page_rows}
     cat_defs = (("all", "all"), ("tech", "tech"), ("ai", "AI"), ("science", "science"), ("making", "making"))
     visible_cats = [(cid, lbl) for cid, lbl in cat_defs if cid == "all" or cid in present_cats]
     cats_attr = "" if len(visible_cats) >= 3 else " hidden"
     cats_html = "".join(
-        f'<a data-cat="{cid}" href="#{"" if cid == "all" else cid}"'
+        f'<a data-cat="{cid}" href="{"/" if cid == "all" else "#" + cid}"'
         f'{" aria-current=\"page\"" if cid == "all" else ""}>{lbl}</a>'
         for cid, lbl in visible_cats
     )
@@ -1510,7 +1529,7 @@ def render(items, cfg):
     footer_parts = []
     if updated_ms > 0:
         footer_parts.append(f"Updated {fmt_utc(updated_ms)}")
-    footer_parts.append(f'<a href="#removed" target="_blank" rel="noopener noreferrer">removed ({len(removed)})</a>')
+    footer_parts.append(f'<a href="#removed" target="_blank" rel="noopener noreferrer">removed ({len(removed_rows)})</a>')
     footer_parts.append('<a href="https://github.com/TalalMash/Posyfeed" target="_blank" rel="noopener noreferrer">Source</a>')
     footer_html = " | ".join(footer_parts)
 
@@ -1523,18 +1542,17 @@ def render(items, cfg):
     page = (
         (APP_DIR / "template.html").read_text(encoding="utf-8")
         .replace("%%HEAD%%", head_extra)
-        .replace("%%UNSEEN%%", str(len(page_rows)))
         .replace("%%CATS_ATTR%%", cats_attr)
         .replace("%%CATS%%", cats_html)
-        .replace("%%INITIAL%%", initial_html())
+        .replace("%%INITIAL%%", chunked_html(mixed_rows, "more", "No stories yet."))
+        .replace("%%INITIAL_REMOVED%%", chunked_html(removed_rows[:200], "rmore", "Nothing removed this week.", include_id=False, show_why=True))
         .replace("%%FOOTER%%", footer_html)
-        .replace("%%ARCHIVE_ATTR%%", "" if page_rows else " hidden")
         .replace("%%UPDATED%%", updated)
         .replace("%%HALFLIFE%%", hl)
     )
     before, rest = page.split("%%ITEMS%%", 1)
     between, after = rest.split("%%REMOVED%%", 1)
-    return f"{before}{html_safe_json(page_rows)}{between}{html_safe_json([removed_row(i) for i in removed])}{after}"
+    return f"{before}{html_safe_json(page_rows)}{between}{html_safe_json(removed_rows)}{after}"
 
 
 def find_duplicates(items, cfg, recheck, run):

@@ -82,13 +82,14 @@
 
     .sort {
       margin: 0 0.9em 0 0; padding: 0; border: 0; background: none; cursor: pointer;
-      font: inherit; color: var(--head-nav); text-decoration: underline dotted; text-underline-offset: 0.2em;
+      font: inherit; color: var(--head-nav); text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em;
     }
+    .neg .sort { margin-right: 0; }
 
     .cats { display: flex; gap: 0.9em; margin-top: 0.45rem; font-size: var(--meta); }
     .cats a { padding: 0.3rem 0; color: var(--head-nav); text-decoration: none; white-space: nowrap; }
     .cats[hidden], .cats a[hidden] { display: none; }
-    .cats a[aria-current] { font-weight: bold; color: #fff; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+    .cats a[aria-current] { font-weight: bold; color: #fff; text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
     .tagline { margin-top: 0.45rem; font-size: var(--meta); color: var(--head-sub); }
 
     main { padding: 0.5rem 0 0.3rem; }
@@ -102,7 +103,39 @@
     .meta a { color: var(--gray); text-decoration: none; }
     .why { margin-top: 0.12rem; font-size: var(--meta); color: var(--fg); opacity: 0.75; }
 
-    .more { display: block; margin: 0.7rem 0 0.7rem 3rem; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--gray); text-decoration: underline; }
+    .more { display: block; width: fit-content; margin: 0.7rem 0 0.7rem 3rem; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--gray); text-decoration: underline; }
+    .more-chk { position: absolute; opacity: 0; pointer-events: none; }
+    .more-chk ~ .more-body { display: none; }
+    .more-chk:checked + .more { display: none; }
+    .more-chk:checked ~ .more-body { display: block; }
+    .more-chk:focus-visible + .more { outline: 2px solid var(--fg); outline-offset: 2px; }
+    .target { position: fixed; top: 0; left: 0; }
+    .nojs-removed { display: none; padding: 0.5rem 0 0.3rem; }
+    .tagline-neg { display: none; }
+
+    html:not(.js) #list { counter-reset: rank; }
+    html:not(.js) #list .item { counter-increment: rank; }
+    html:not(.js) :is(#tech, #ai, #science, #making):target ~ #page #list .more-body { display: block; }
+    html:not(.js) :is(#tech, #ai, #science, #making):target ~ #page #list label.more { display: none; }
+    html:not(.js) :is(#tech, #ai, #science, #making):target ~ #page #list .rank span { display: none; }
+    html:not(.js) :is(#tech, #ai, #science, #making):target ~ #page #list .rank::before { content: counter(rank) "."; }
+    html:not(.js) :is(#tech, #ai, #science, #making):target ~ #page .cats a[data-cat="all"] { font-weight: normal; color: var(--head-nav); text-decoration: none; }
+    html:not(.js) #tech:target ~ #page #list .item:not([data-cat="tech"]),
+    html:not(.js) #ai:target ~ #page #list .item:not([data-cat="ai"]),
+    html:not(.js) #science:target ~ #page #list .item:not([data-cat="science"]),
+    html:not(.js) #making:target ~ #page #list .item:not([data-cat="making"]) { display: none; }
+    html:not(.js) #tech:target ~ #page .cats a[data-cat="tech"],
+    html:not(.js) #ai:target ~ #page .cats a[data-cat="ai"],
+    html:not(.js) #science:target ~ #page .cats a[data-cat="science"],
+    html:not(.js) #making:target ~ #page .cats a[data-cat="making"] { font-weight: bold; color: #fff; text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
+    html:not(.js) #removed:target ~ #page { --head: #6b2f3a; --head-fg: #f6ecee; --head-nav: #e6cdd2; --head-sub: #cfaab2; --logo: #f6ecee; }
+    html:not(.js) #removed:target ~ #page .logo { display: none; }
+    html:not(.js) #removed:target ~ #page .wilted { display: block; }
+    html:not(.js) #removed:target ~ #page .tagline-pos,
+    html:not(.js) #removed:target ~ #page .cats,
+    html:not(.js) #removed:target ~ #page #list { display: none; }
+    html:not(.js) #removed:target ~ #page .tagline-neg,
+    html:not(.js) #removed:target ~ #page #removed-list { display: block; }
     .empty { padding: 1.5rem 0.8rem; color: var(--gray); }
     footer { margin-top: 0.8rem; padding: 0.8rem 0.6rem 5.5rem; border-top: 2px solid var(--head); font-size: var(--meta); color: var(--gray); }
     footer a { color: var(--gray); text-decoration: underline; }
@@ -126,7 +159,7 @@
 
     @media (hover: hover) and (pointer: fine) {
       nav a:hover, .cats a:hover { text-decoration: underline; }
-      .sort:hover { text-decoration-style: solid; }
+      .sort:hover { -webkit-text-decoration-style: solid; text-decoration-style: solid; }
       a.t:hover { text-decoration: underline; }
       .meta a:hover { text-decoration: underline; }
       footer a:hover { color: var(--fg); }
@@ -186,16 +219,18 @@
   </style>
 </head>
 <body>
+  <div id="tech" class="target"></div><div id="ai" class="target"></div><div id="science" class="target"></div><div id="making" class="target"></div><div id="removed" class="target"></div>
   <div id="page">
     <header>
       <div class="top">
         <div class="left">
-          <h1 class="brand"><a href="#"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></svg><svg class="logo wilted" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) rotate(45) scale(0.84) translate(-12 -12)"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></g></svg><span>Posyfeed</span></a></h1>
-          <div class="tagline">Filtered upbeat science &amp; tech news</div>
+          <h1 class="brand"><a href="/"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></svg><svg class="logo wilted" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) rotate(45) scale(0.84) translate(-12 -12)"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></g></svg><span>Posyfeed</span></a></h1>
+          <div class="tagline tagline-pos">Filtered upbeat science &amp; tech news</div>
+          <div class="tagline tagline-neg" aria-hidden="true">Filtered by AI: off-topic, low quality or negative</div>
         </div>
         <div class="right">
-          <nav aria-label="View">
-            <button class="sort" id="sort" type="button" title="Change the order">recent</button><a id="nav-unseen" class="on" href="#">unseen (%%UNSEEN%%)</a><a id="nav-seen" href="#seen">seen (0)</a>
+          <nav id="nav" aria-label="View" hidden>
+            <button class="sort" id="sort" type="button" title="Change the order">recent</button><a id="nav-unseen" class="on" href="/">unseen</a><a id="nav-seen" href="#seen">seen</a>
           </nav>
           <div id="resets" hidden><button class="rb" id="reset-today" type="button">reset today</button> | <button class="rb" id="reset-all" type="button">reset all</button></div>
         </div>
@@ -203,14 +238,17 @@
       <div class="cats" id="cats" role="navigation" aria-label="Category"%%CATS_ATTR%%>%%CATS%%</div>
     </header>
     <main id="list">%%INITIAL%%</main>
+    <section id="removed-list" class="nojs-removed" aria-label="Removed stories">%%INITIAL_REMOVED%%</section>
     <footer id="footer">%%FOOTER%%</footer>
   </div>
-  <button id="archive" type="button"%%ARCHIVE_ATTR%% title="Move the links on screen to seen" aria-label="Move the links on screen to seen">
+  <button id="archive" type="button" hidden title="Move the links on screen to seen" aria-label="Move the links on screen to seen">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
   </button>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
+    document.documentElement.classList.add('js');
+    document.getElementById('removed-list')?.remove();
     const ITEMS = %%ITEMS%%;
     const REMOVED = %%REMOVED%%;
     const UPDATED = '%%UPDATED%%';
@@ -310,7 +348,11 @@
       return id === 'all' || item.category === id;
     }
     function inCat(item) { return isIn(item, cat); }
-    function addressOf(category, seenView) { return '#' + [category === 'all' ? '' : category, seenView ? 'seen' : ''].filter(Boolean).join('/'); }
+    function rootUrl() { return location.pathname + location.search; }
+    function addressOf(category, seenView) {
+      const h = [category === 'all' ? '' : category, seenView ? 'seen' : ''].filter(Boolean).join('/');
+      return h ? '#' + h : rootUrl();
+    }
     const catRow = document.getElementById('cats');
     catRow.replaceChildren();
     for (const [id, label] of CATS) {
@@ -436,10 +478,12 @@
     }
 
     function updateNav() {
+      document.getElementById('nav').hidden = false;
       const mine = ITEMS.filter(inCat);
       const unseen = mine.filter(i => !isSeen(i)).length;
       const nu = document.getElementById('nav-unseen');
       const ns = document.getElementById('nav-seen');
+      nu.hidden = ns.hidden = view === 'removed';
       nu.textContent = 'unseen (' + unseen + ')';
       ns.textContent = 'seen (' + (mine.length - unseen) + ')';
       document.getElementById('resets').hidden = view !== 'seen' || !mine.some(isSeen);
@@ -678,7 +722,7 @@
         seen = kept;
         writeSeen(seen);
 
-        if (view === 'seen' && !(here ? ITEMS.filter(inCat).some(isSeen) : Object.keys(seen).length)) location.hash = addressOf(cat, false);
+        if (view === 'seen' && !(here ? ITEMS.filter(inCat).some(isSeen) : Object.keys(seen).length)) navigateTo(addressOf(cat, false));
         else renderList();
       });
     }
@@ -688,11 +732,42 @@
       view = parts[0] === 'removed' ? 'removed' : parts.includes('seen') ? 'seen' : 'unseen';
       cat = CATS.some(([id]) => id === parts[0]) ? parts[0] : 'all';
     }
-    window.addEventListener('hashchange', () => {
+    let lastLoc = '';
+    function syncView(scrollTop) {
+      if (location.href.endsWith('#')) {
+        try { history.replaceState(null, '', rootUrl()); } catch {}
+      }
+      const loc = location.pathname + location.search + location.hash;
+      if (loc === lastLoc) return;
+      lastLoc = loc;
       setViewFromHash();
       renderList();
+      if (scrollTop) window.scrollTo(0, 0);
+    }
+    function navigateTo(addr) {
+      if (addr.startsWith('#')) {
+        if (location.hash !== addr) location.hash = addr;
+        else window.scrollTo(0, 0);
+        return;
+      }
+      if (location.hash || location.href.endsWith('#')) {
+        try { history.pushState(null, '', addr); } catch { location.hash = ''; }
+      }
+      syncView(false);
       window.scrollTo(0, 0);
+    }
+    document.querySelector('header').addEventListener('click', e => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest('a[href]');
+      if (!a) return;
+      const href = a.getAttribute('href');
+      if (!href.startsWith('#')) {
+        e.preventDefault();
+        navigateTo(rootUrl());
+      }
     });
+    window.addEventListener('hashchange', () => syncView(true));
+    window.addEventListener('popstate', () => syncView(true));
     const footer = document.getElementById('footer');
     footer.replaceChildren();
     if (UPDATED) {
@@ -701,8 +776,7 @@
     footer.appendChild(link('', 'removed (' + REMOVED.length + ')', '#removed'));
     footer.appendChild(document.createTextNode(' | '));
     footer.appendChild(link('', 'Source', 'https://github.com/TalalMash/Posyfeed'));
-    setViewFromHash();
-    renderList();
+    syncView(false);
   </script>
 </body>
 </html>

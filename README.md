@@ -8,6 +8,21 @@ Live site: [posyfeed.com](https://posyfeed.com)
 
 <img src="assets/preview.png" width="680" alt="Posyfeed screenshot">
 
+## Features
+
+- **Progressive enhancement**: pre-rendered single static HTML file — category filtering (`tech`, `AI`, `science`,
+  `making`), `show more` pagination, and the `removed` view all work in pure HTML/CSS with JavaScript disabled. Enabling
+  JavaScript adds local `seen`/`unseen` tracking, `top by week` sorting, and archive/undo with zero layout shift.
+- **Transparent filtering**: every dropped story is kept in `#removed` with the model's one-line reason; `items.json`
+  caches judged stories so only new items hit the model. See the full prompt in [`build_prompt`](posyfeed.py) and topic
+  lists in [defaults.json](defaults.json).
+- **Cross-source deduplication**: merges duplicate stories across Hacker News, Reddit, and RSS/Atom feeds into one entry
+  with `also on` links.
+- **Low-point HN discovery**: sweeps recent un-upvoted HN stories with a stricter score bar (`hn.lowMinScore`) so strong
+  niche posts that miss the front page still surface.
+- **Single-file Python (stdlib only)**: zero pip dependencies, built-in scheduler and HTTP server, optional Cloudflare
+  Workers publishing.
+
 ## Requirements
 
 - **Home connection (advised)**: self-host at home (Raspberry Pi, old Android phone, or home PC) — Reddit and several

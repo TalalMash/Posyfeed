@@ -197,9 +197,11 @@ class PosyfeedTests(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://posyfeed.com/">', html_out)
         self.assertIn('<meta property="og:url" content="https://posyfeed.com/">', html_out)
         self.assertIn('<main id="list"><div class="item"', html_out)
-        self.assertIn('unseen (4)</a>', html_out)
+        self.assertIn('<nav id="nav" aria-label="View" hidden>', html_out)
+        self.assertIn('<a data-cat="all" href="/" aria-current="page">all</a>', html_out)
+        self.assertIn('data-cat="tech"', html_out)
         self.assertIn('removed (1)</a> | <a href="https://github.com/TalalMash/Posyfeed"', html_out)
-        for token in ("%%HEAD%%", "%%UNSEEN%%", "%%CATS_ATTR%%", "%%CATS%%", "%%INITIAL%%", "%%FOOTER%%", "%%ARCHIVE_ATTR%%"):
+        for token in ("%%HEAD%%", "%%CATS_ATTR%%", "%%CATS%%", "%%INITIAL%%", "%%INITIAL_REMOVED%%", "%%FOOTER%%"):
             self.assertNotIn(token, html_out)
         shown, removed = html_out.split("const REMOVED = ", 1)
         self.assertIn('"m"', shown)
