@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#2c4033">
+  <title>Posyfeed — Upbeat science &amp; tech news</title>
+  <meta name="description" content="Filtered upbeat science, tech, AI, and making news from Hacker News, Reddit, and engineering feeds — without doom, politics, or noise.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Posyfeed">
+  <meta property="og:title" content="Posyfeed — Upbeat science &amp; tech news">
+  <meta property="og:description" content="Filtered upbeat science, tech, AI, and making news from Hacker News, Reddit, and engineering feeds — without doom, politics, or noise.">
+  <meta name="twitter:card" content="summary">%%HEAD%%
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/favicon.png">
+  <style>
+
+    :root {
+      --title: 1.45rem;
+      --meta: 1rem;
+      --page: #fff;
+      --bg: #f6f6ef;
+      --fg: #000;
+      --gray: #666;
+      --visited: #666;
+      --head: #2c4033;
+      --head-fg: #eef3ef;
+      --head-nav: #d5e2d9;
+      --head-sub: #b9ccbf;
+      --logo: #eef3ef;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #181a1b;
+        --bg: #181a1b;
+        --fg: #e8e6e3;
+        --gray: #9a9a92;
+        --visited: #9d9688;
+      }
+    }
+
+    body.neg { --head: #6b2f3a; --head-fg: #f6ecee; --head-nav: #e6cdd2; --head-sub: #cfaab2; --logo: #f6ecee; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--fg);
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: var(--title);
+    }
+    #page { width: 85%; max-width: 1200px; margin: 0.5rem auto; background: var(--bg); }
+    @media (max-width: 900px) { #page { width: 100%; margin: 0; } }
+
+    header { position: relative; z-index: 2; background: var(--head); padding: 0.55rem 0.6rem 0.5rem; }
+
+    .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand nav" "tag note"; column-gap: 0.9rem; align-items: start; }
+    .left, .right { display: contents; }
+    .brand { grid-area: brand; justify-self: start; margin: 0; font-size: inherit; font-weight: bold; }
+    nav { grid-area: nav; justify-self: end; }
+    .tagline { grid-area: tag; }
+    #note, #resets { grid-area: note; justify-self: end; text-align: right; margin-top: 0.45rem; white-space: nowrap; font-size: var(--meta); color: var(--head-sub); }
+    #note:empty { display: none; }
+    #resets[hidden], #archive[hidden] { display: none; }
+    .rb {
+      padding: 0; border: 0; background: none; cursor: pointer;
+      font: inherit; color: var(--head-nav); text-decoration: underline;
+    }
+    .rb.confirm { font-weight: bold; color: var(--head-fg); }
+    .rb:disabled { cursor: default; opacity: 0.45; text-decoration: none; }
+    .brand a { display: flex; align-items: center; gap: 0.5rem; color: var(--head-fg); text-decoration: none; }
+    .logo { width: 1.9rem; height: 1.9rem; margin: -0.05rem 0; fill: var(--logo); }
+
+    .wilted, .neg .logo { display: none; }
+    .neg .wilted { display: block; }
+    nav { align-self: center; font-size: var(--meta); color: var(--head-nav); white-space: nowrap; }
+    nav a { color: var(--head-nav); text-decoration: none; }
+    nav a + a { margin-left: 0.9em; }
+    nav a.on { font-weight: bold; color: #fff; }
+
+    .sort {
+      margin: 0 0.9em 0 0; padding: 0; border: 0; background: none; cursor: pointer;
+      font: inherit; color: var(--head-nav); text-decoration: underline dotted; text-underline-offset: 0.2em;
+    }
+
+    .cats { display: flex; gap: 0.9em; margin-top: 0.45rem; font-size: var(--meta); }
+    .cats a { padding: 0.3rem 0; color: var(--head-nav); text-decoration: none; white-space: nowrap; }
+    .cats[hidden], .cats a[hidden] { display: none; }
+    .cats a[aria-current] { font-weight: bold; color: #fff; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+    .tagline { margin-top: 0.45rem; font-size: var(--meta); color: var(--head-sub); }
+
+    main { padding: 0.5rem 0 0.3rem; }
+    .item { display: flex; align-items: flex-start; padding: 0.2rem 0.6rem 0.2rem 0; margin-bottom: 0.15rem; }
+    .rank { flex: 0 0 2.6rem; padding-right: 0.4rem; text-align: right; color: var(--gray); }
+    .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    a.t { color: var(--fg); text-decoration: none; }
+    a.t:visited, .item.seen a.t { color: var(--visited); }
+    .dom { font-size: var(--meta); color: var(--gray); }
+    .meta { font-size: var(--meta); color: var(--gray); }
+    .meta a { color: var(--gray); text-decoration: none; }
+    .why { margin-top: 0.12rem; font-size: var(--meta); color: var(--fg); opacity: 0.75; }
+
+    .more { display: block; margin: 0.7rem 0 0.7rem 3rem; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--gray); text-decoration: underline; }
+    .empty { padding: 1.5rem 0.8rem; color: var(--gray); }
+    footer { margin-top: 0.8rem; padding: 0.8rem 0.6rem 5.5rem; border-top: 2px solid var(--head); font-size: var(--meta); color: var(--gray); }
+    footer a { color: var(--gray); text-decoration: underline; }
+
+    #archive {
+      position: fixed; z-index: 10;
+      right: max(0.9rem, env(safe-area-inset-right)); bottom: max(0.9rem, env(safe-area-inset-bottom));
+      width: 3.4rem; height: 3.4rem; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--head); color: var(--head-fg);
+      border: 0; border-radius: 0.3rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); cursor: pointer;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media (min-width: 901px) {
+      #archive { right: calc(max(7.5%, (100% - 1200px) / 2) + 0.6rem); }
+    }
+    #archive:active { transform: scale(0.95); }
+    #archive:focus-visible { outline: 2px solid var(--head-fg); outline-offset: 2px; }
+
+    @media (hover: hover) and (pointer: fine) {
+      nav a:hover, .cats a:hover { text-decoration: underline; }
+      .sort:hover { text-decoration-style: solid; }
+      a.t:hover { text-decoration: underline; }
+      .meta a:hover { text-decoration: underline; }
+      footer a:hover { color: var(--fg); }
+      #archive:hover { filter: brightness(1.15); }
+    }
+    #archive svg { width: 1.7rem; height: 1.7rem; pointer-events: none; }
+
+    #leaving { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+    #leaving .item { position: absolute; box-sizing: border-box; margin: 0; }
+
+    #toast {
+      position: fixed; z-index: 20;
+      right: max(0.9rem, env(safe-area-inset-right));
+      bottom: calc(max(0.9rem, env(safe-area-inset-bottom)) + 3.4rem + 0.5rem);
+      padding: 0.5rem 0.8rem;
+      background: var(--head);
+      color: var(--head-fg);
+      border-radius: 0.3rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+      font-size: var(--meta);
+      white-space: nowrap;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(0.5rem);
+      transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+    }
+    #toast button {
+      margin: -0.5rem -0.8rem -0.5rem 0.4rem; padding: 0.5rem 0.8rem; border: 0; background: none; cursor: pointer;
+      font: inherit; font-weight: bold; color: inherit; text-decoration: underline;
+    }
+    #toast.show {
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @media (min-width: 901px) {
+      #toast { right: calc(max(7.5%, (100% - 1200px) / 2) + 0.6rem); }
+    }
+
+    @media (max-width: 600px) {
+      html { font-size: 80%; }
+      .rank { flex-basis: 2.1rem; padding-right: 0.3rem; }
+
+      nav { font-size: 1rem; white-space: nowrap; }
+      nav a + a { margin-left: 0.55em; }
+      .sort { margin-right: 0.55em; }
+
+      .cats { gap: 0; margin: 0 0 -0.45rem -0.6rem; font-size: 1rem; }
+      .cats a { padding: 0.85rem 0.8rem; }
+      .cats a:first-child { padding-left: 0.6rem; }
+      .top { column-gap: 0.5rem; grid-template-areas: "brand nav" "tag tag" "note note"; }
+      #note, #resets { margin-top: 0.3rem; }
+    }
+
+    @media (max-width: 385px) { .by { display: none; } }
+    @media (max-width: 345px) { .brand { font-size: 1.15rem; } .brand a { gap: 0.25rem; } }
+  </style>
+</head>
+<body>
+  <div id="page">
+    <header>
+      <div class="top">
+        <div class="left">
+          <h1 class="brand"><a href="#"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></svg><svg class="logo wilted" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) rotate(45) scale(0.84) translate(-12 -12)"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></g></svg><span>Posyfeed</span></a></h1>
+          <div class="tagline">Filtered upbeat science &amp; tech news</div>
+        </div>
+        <div class="right">
+          <nav aria-label="View">
+            <button class="sort" id="sort" type="button" title="Change the order">recent</button><a id="nav-unseen" class="on" href="#">unseen (%%UNSEEN%%)</a><a id="nav-seen" href="#seen">seen (0)</a>
+          </nav>
+          <div id="resets" hidden><button class="rb" id="reset-today" type="button">reset today</button> | <button class="rb" id="reset-all" type="button">reset all</button></div>
+        </div>
+      </div>
+      <div class="cats" id="cats" role="navigation" aria-label="Category"%%CATS_ATTR%%>%%CATS%%</div>
+    </header>
+    <main id="list">%%INITIAL%%</main>
+    <footer id="footer">%%FOOTER%%</footer>
+  </div>
+  <button id="archive" type="button"%%ARCHIVE_ATTR%% title="Move the links on screen to seen" aria-label="Move the links on screen to seen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
+  </button>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const ITEMS = %%ITEMS%%;
+    const REMOVED = %%REMOVED%%;
+    const UPDATED = '%%UPDATED%%';
+    const HALF_LIFE = %%HALFLIFE%%;
+    const SEEN_KEY = 'posyfeed-seen';
+    const PAGE_SIZE = 50;
+    const KEEP_SEEN_MS = 45 * 86400000;
+
+    function readSeen() {
+      try {
+        const raw = localStorage.getItem(SEEN_KEY);
+        const m = JSON.parse(raw || '{}');
+        return m && typeof m === 'object' ? m : {};
+      } catch { return {}; }
+    }
+    function writeSeen(m) {
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } catch {}
+    }
+    let seen = readSeen();
+    (function dropOldSeen() {
+      const cutoff = Date.now() - KEEP_SEEN_MS;
+      let changed = false;
+      for (const id of Object.keys(seen)) {
+        if (!(seen[id] > cutoff)) { delete seen[id]; changed = true; }
+      }
+      if (changed) writeSeen(seen);
+    })();
+
+    function idsOf(item) { return [item.id].concat((item.also || []).map(a => a.id)); }
+    function isSeen(item) { return idsOf(item).some(id => seen[id]); }
+    const BY_ID = new Map(ITEMS.map(item => [item.id, item]));
+
+    function effectiveScore(item) {
+      const days = (Date.now() - (item.posted > 0 ? item.posted : (item.ts || 0))) / 86400000;
+      return (Number(item.score) || 0) * Math.pow(0.5, days / HALF_LIFE);
+    }
+    const SORT_KEY = 'posyfeed-sort';
+    let sortMode = 'recent';
+    try { if (localStorage.getItem(SORT_KEY) === 'top') sortMode = 'top'; } catch {}
+    function points(item) { const p = Number(item.points); return p >= 0 ? p : -1; }
+    function itemTime(item) { return item.posted > 0 ? item.posted : (item.ts || 0); }
+    function median(arr) {
+      const s = arr.slice().sort((a, b) => a - b);
+      const m = s.length >> 1;
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+    const SOURCE_BASE = (() => {
+      const bySrc = new Map();
+      const allLp = [];
+      for (const item of ITEMS) {
+        const p = points(item);
+        if (p < 0) continue;
+        const lp = Math.log1p(p);
+        allLp.push(lp);
+        const key = item.source || '';
+        if (!bySrc.has(key)) bySrc.set(key, []);
+        bySrc.get(key).push(lp);
+      }
+      const globalMed = allLp.length ? median(allLp) : 0;
+      const PRIOR = 5;
+      const base = new Map();
+      for (const [src, vals] of bySrc) {
+        base.set(src, (vals.length * median(vals) + PRIOR * globalMed) / (vals.length + PRIOR));
+      }
+      return { base, globalMed };
+    })();
+    function topScore(item) {
+      const p = points(item);
+      if (p < 0) return 0.25 * SOURCE_BASE.globalMed;
+      const lp = Math.log1p(p);
+      const key = item.source || '';
+      const b = SOURCE_BASE.base.has(key) ? SOURCE_BASE.base.get(key) : SOURCE_BASE.globalMed;
+      return (lp - b) + 0.25 * lp;
+    }
+    function compareItems(a, b) {
+      if (sortMode === 'top') {
+        const d = topScore(b) - topScore(a);
+        if (d !== 0 && !Number.isNaN(d)) return d;
+        const pd = points(b) - points(a);
+        if (pd !== 0) return pd;
+      }
+      return effectiveScore(b) - effectiveScore(a);
+    }
+    function compareRemoved(a, b) {
+      if (sortMode === 'top') {
+        const d = topScore(b) - topScore(a);
+        if (d !== 0 && !Number.isNaN(d)) return d;
+        const pd = points(b) - points(a);
+        if (pd !== 0) return pd;
+      }
+      return itemTime(b) - itemTime(a);
+    }
+
+    const CATS = [['all', 'all'], ['tech', 'tech'], ['ai', 'AI'], ['science', 'science'], ['making', 'making']];
+    let cat = 'all';
+    function isIn(item, id) {
+      return id === 'all' || item.category === id;
+    }
+    function inCat(item) { return isIn(item, cat); }
+    function addressOf(category, seenView) { return '#' + [category === 'all' ? '' : category, seenView ? 'seen' : ''].filter(Boolean).join('/'); }
+    const catRow = document.getElementById('cats');
+    catRow.replaceChildren();
+    for (const [id, label] of CATS) {
+      const a = document.createElement('a');
+      a.dataset.cat = id;
+      a.textContent = label;
+      a.addEventListener('click', () => { if (id === cat) window.scrollTo(0, 0); });
+      catRow.appendChild(a);
+    }
+
+    const MIX = { window: 8, factor: 0.88 };
+    function mixCategories(sorted) {
+      const queues = new Map();
+      for (const item of sorted) {
+        const c = item.category || '';
+        if (!queues.has(c)) queues.set(c, []);
+        queues.get(c).push(item);
+      }
+      const at = new Map([...queues.keys()].map(c => [c, 0]));
+      const out = [];
+      while (out.length < sorted.length) {
+        const recent = out.slice(-MIX.window);
+        let best = null, bestScore = -1;
+        for (const [c, q] of queues) {
+          if (at.get(c) >= q.length) continue;
+          const run = recent.filter(i => (i.category || '') === c).length;
+          const s = effectiveScore(q[at.get(c)]) * Math.pow(MIX.factor, run);
+          if (s > bestScore) { best = c; bestScore = s; }
+        }
+        out.push(queues.get(best)[at.get(best)]);
+        at.set(best, at.get(best) + 1);
+      }
+      return out;
+    }
+    function updateSortButton() {
+      const top = sortMode === 'top';
+      document.getElementById('sort').replaceChildren(top ? 'top' : 'recent', ...(top ? [h('span', 'by', ' by week')] : []));
+    }
+    document.getElementById('sort').addEventListener('click', () => {
+      sortMode = sortMode === 'top' ? 'recent' : 'top';
+      try { localStorage.setItem(SORT_KEY, sortMode); } catch {}
+      updateSortButton();
+      renderList();
+      window.scrollTo(0, 0);
+    });
+    updateSortButton();
+
+    function safeUrl(u) {
+      try {
+        const x = new URL(u);
+        return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null;
+      } catch { return null; }
+    }
+    function domainOf(u) {
+      try {
+        const host = new URL(u).hostname.replace(/^www\./, '');
+        return /(^|\.)(ycombinator|reddit)\.com$/.test(host) ? '' : host;
+      } catch { return ''; }
+    }
+
+    function formatDate(item) {
+      const when = new Date(item.posted > 0 ? item.posted : item.ts);
+      return isNaN(when) ? '' : when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    }
+    function sourceName(source) { return source === 'hn' ? 'HN' : source; }
+    function h(tag, className, text) {
+      const e = document.createElement(tag);
+      if (className) e.className = className;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+    function link(className, text, href, label) {
+      const a = h('a', className, text);
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      if (label) a.setAttribute('aria-label', label);
+      return a;
+    }
+
+    let view = 'unseen';
+    let rows = [];
+    let shownCount = 0;
+    let rankOf = new Map();
+
+    function buildItem(item, rank) {
+      const row = h('div', 'item' + (view !== 'removed' && isSeen(item) ? ' seen' : ''));
+      row.dataset.id = item.id;
+      const pts = points(item);
+      if (pts >= 0) row.dataset.points = String(pts);
+      row.appendChild(h('div', 'rank', rank + '.'));
+
+      const main = h('div', 'main');
+      const url = safeUrl(item.url) || safeUrl(item.commentsUrl);
+      const line = h('div', 'line');
+      line.appendChild(url ? link('t', item.title, url) : h('span', 't', item.title));
+      const dom = domainOf(item.url);
+      if (dom) line.appendChild(h('span', 'dom', ' (' + dom + ')'));
+      main.appendChild(line);
+
+      const meta = h('div', 'meta');
+      const parts = [sourceName(item.source)];
+      const date = formatDate(item);
+      if (date) parts.push(date);
+      meta.appendChild(document.createTextNode(parts.join(' | ')));
+      const comments = safeUrl(item.commentsUrl);
+      if (comments) {
+        meta.appendChild(document.createTextNode(' | '));
+        meta.appendChild(link('', 'comments', comments, 'Comments on ' + item.title));
+      }
+      const also = (item.also || []).filter(a => safeUrl(a.url));
+      also.forEach((a, i) => {
+        meta.appendChild(document.createTextNode(i ? ', ' : ' | also on '));
+        meta.appendChild(link('', sourceName(a.source), safeUrl(a.url), 'Also on ' + sourceName(a.source) + ': ' + item.title));
+      });
+      main.appendChild(meta);
+      if (view === 'removed') {
+        main.appendChild(h('div', 'why', item.why || 'Filtered out'));
+      }
+
+      row.appendChild(main);
+      return row;
+    }
+
+    function updateNav() {
+      const mine = ITEMS.filter(inCat);
+      const unseen = mine.filter(i => !isSeen(i)).length;
+      const nu = document.getElementById('nav-unseen');
+      const ns = document.getElementById('nav-seen');
+      nu.textContent = 'unseen (' + unseen + ')';
+      ns.textContent = 'seen (' + (mine.length - unseen) + ')';
+      document.getElementById('resets').hidden = view !== 'seen' || !mine.some(isSeen);
+      document.getElementById('reset-today').disabled = !mine.some(i => idsOf(i).some(id => seen[id] >= startOfToday()));
+      document.getElementById('archive').hidden = view !== 'unseen' || unseen === 0;
+      nu.classList.toggle('on', view === 'unseen');
+      ns.classList.toggle('on', view === 'seen');
+      nu.href = addressOf(cat, false);
+      ns.href = addressOf(cat, true);
+
+      for (const a of catRow.children) {
+        const id = a.dataset.cat;
+        a.href = addressOf(id, view === 'seen');
+        a.hidden = id !== 'all' && id !== cat && !ITEMS.some(i => isIn(i, id));
+        if (id === cat) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      }
+      catRow.hidden = view === 'removed' || (cat === 'all' && catRow.querySelectorAll('a:not([hidden])').length < 3);
+    }
+
+    const toast = document.getElementById('toast');
+    let toastTimer = 0;
+    function hideToastSoon() {
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    function setNote(text, undo) {
+      clearTimeout(toastTimer);
+      if (!text) {
+        toast.classList.remove('show');
+        return;
+      }
+      toast.replaceChildren(h('span', '', text));
+      if (undo) {
+        const b = h('button', '', 'Undo');
+        b.type = 'button';
+        b.addEventListener('click', undo);
+        toast.appendChild(b);
+      }
+      toast.classList.add('show');
+      hideToastSoon();
+    }
+    for (const e of ['mouseenter', 'focusin']) toast.addEventListener(e, () => clearTimeout(toastTimer));
+    for (const e of ['mouseleave', 'focusout']) toast.addEventListener(e, hideToastSoon);
+
+    function renderList() {
+      endSlide();
+      if (typeof disarmReset === 'function') disarmReset();
+      setNote('');
+      const label = CATS.find(([id]) => id === cat)[1];
+      document.title = view === 'removed' ? 'Posyfeed — Removed' : cat === 'all' ? 'Posyfeed — Upbeat science & tech news' : 'Posyfeed — ' + label[0].toUpperCase() + label.slice(1);
+      document.body.classList.toggle('neg', view === 'removed');
+      document.querySelector('.tagline').textContent = view === 'removed' ? 'Filtered by AI: off-topic, low quality or negative' : 'Filtered upbeat science & tech news';
+      const tc = document.querySelector('meta[name=theme-color]');
+      if (tc) tc.content = view === 'removed' ? '#6b2f3a' : '#2c4033';
+      const wantSeen = view === 'seen';
+      if (view === 'removed') {
+        rows = REMOVED.slice().sort(compareRemoved);
+        rankOf = new Map();
+      } else {
+
+        const sorted = ITEMS.filter(inCat).sort(compareItems);
+        const all = cat === 'all' && sortMode === 'recent' ? mixCategories(sorted) : sorted;
+        rankOf = new Map(all.map((item, i) => [item.id, i + 1]));
+
+        rows = wantSeen ? all.filter(isSeen) : (sortMode === 'top' ? all : all.filter(i => !isSeen(i)));
+      }
+      shownCount = 0;
+
+      const list = document.getElementById('list');
+      list.replaceChildren();
+      if (rows.length === 0) {
+        const msg = view === 'removed'
+          ? 'Nothing removed this week.'
+          : (wantSeen ? 'Nothing seen yet.' : (sortMode === 'top' ? 'No stories yet.' : 'All caught up.'));
+        list.appendChild(h('div', 'empty', msg));
+      } else {
+        showMore();
+      }
+      updateNav();
+    }
+
+    function showMore(count = PAGE_SIZE) {
+      const list = document.getElementById('list');
+      const old = document.getElementById('more');
+      if (old) old.remove();
+      for (const item of rows.slice(shownCount, shownCount + count)) {
+        shownCount++;
+        list.appendChild(buildItem(item, view === 'unseen' ? rankOf.get(item.id) : shownCount));
+      }
+      const left = rows.length - shownCount;
+      if (left > 0) {
+        const more = h('button', 'more', 'show ' + Math.min(left, PAGE_SIZE) + ' more (' + left + ' left)');
+        more.id = 'more';
+        more.type = 'button';
+        more.addEventListener('click', () => showMore());
+        list.appendChild(more);
+      }
+    }
+
+    function onScreenRows() {
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      return Array.from(document.querySelectorAll('#list .item')).filter(row => {
+        const r = row.getBoundingClientRect();
+
+        return r.height > 0 && Math.min(r.bottom, vh) - Math.max(r.top, 0) >= r.height / 2;
+      });
+    }
+
+    const SLIDE = { duration: 230, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' };
+    let sliding = [];
+    function endSlide() {
+      sliding.forEach(a => a.cancel());
+      sliding = [];
+      document.getElementById('leaving')?.remove();
+    }
+    function slideUp(moved, change) {
+      const vh = window.innerHeight;
+      const list = document.getElementById('list');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || !list.animate) { change(); return; }
+      const oldTop = new Map(Array.from(list.children, el => [el, el.getBoundingClientRect().top]));
+      const boxes = moved.map(row => row.getBoundingClientRect());
+      change();
+
+      const height = boxes[boxes.length - 1].bottom - boxes[0].top;
+      const layer = h('div');
+      layer.id = 'leaving';
+      layer.setAttribute('aria-hidden', 'true');
+      moved.forEach((row, i) => {
+        row.style.top = boxes[i].top + 'px';
+        row.style.left = boxes[i].left + 'px';
+        row.style.width = boxes[i].width + 'px';
+        layer.appendChild(row);
+      });
+      document.body.appendChild(layer);
+      const out = layer.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(' + -height + 'px)' }], SLIDE);
+      out.onfinish = endSlide;
+      sliding.push(out);
+
+      let shift = height;
+      for (const el of list.children) {
+        const top = el.getBoundingClientRect().top;
+        if (oldTop.has(el)) shift = oldTop.get(el) - top;
+        if (top > vh) break;
+        if (Math.abs(shift) < 1) continue;
+        sliding.push(el.animate([{ transform: 'translateY(' + shift + 'px)' }, { transform: 'none' }], SLIDE));
+      }
+    }
+    function archiveVisible() {
+      if (view !== 'unseen') return;
+      endSlide();
+      seen = readSeen();
+      const visible = onScreenRows();
+      const moved = sortMode === 'top' ? visible.filter(row => !isSeen(BY_ID.get(row.dataset.id))) : visible;
+      if (moved.length === 0) {
+        setNote(sortMode === 'top' ? 'Nothing unseen on screen' : 'Nothing on screen to move');
+        return;
+      }
+      const ids = new Set(moved.map(row => row.dataset.id));
+      const marked = [...ids].flatMap(id => idsOf(BY_ID.get(id))).filter(id => !seen[id]);
+      const before = { marked, rows, shown: shownCount, scroll: window.scrollY };
+      const now = Date.now();
+      marked.forEach(id => { seen[id] = now; });
+      writeSeen(seen);
+
+      slideUp(moved, () => {
+        moved.forEach(row => row.remove());
+        rows = rows.filter(i => !ids.has(i.id));
+        shownCount -= moved.length;
+        if (rows.length === 0) {
+          document.getElementById('list').replaceChildren(h('div', 'empty', 'All caught up.'));
+        } else if (shownCount < PAGE_SIZE && rows.length > shownCount) {
+          showMore(PAGE_SIZE - shownCount);
+        }
+      });
+      setNote('Moved visible links to seen', () => undoArchive(before));
+      updateNav();
+    }
+
+    function undoArchive(before) {
+      endSlide();
+      setNote('');
+      seen = readSeen();
+      before.marked.forEach(id => { delete seen[id]; });
+      writeSeen(seen);
+      const list = document.getElementById('list');
+      const oldTop = new Map(Array.from(list.querySelectorAll('.item'), el => [el.dataset.id, el.getBoundingClientRect().top]));
+      rows = before.rows;
+      shownCount = 0;
+      list.replaceChildren();
+      showMore(before.shown);
+      updateNav();
+      window.scrollTo(0, before.scroll);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !list.animate) return;
+
+      const items = Array.from(list.querySelectorAll('.item'));
+      const back = items.filter(el => !oldTop.has(el.dataset.id)).map(el => el.getBoundingClientRect());
+      const height = back.length ? back[back.length - 1].bottom - back[0].top : 0;
+      for (const el of items) {
+        const top = el.getBoundingClientRect().top;
+        const was = oldTop.get(el.dataset.id);
+        if (was === undefined) {
+          sliding.push(el.animate([{ opacity: 0, transform: 'translateY(' + -height + 'px)' }, { opacity: 1, transform: 'none' }], SLIDE));
+        } else if (Math.abs(was - top) >= 1 && was < window.innerHeight) {
+          sliding.push(el.animate([{ transform: 'translateY(' + (was - top) + 'px)' }, { transform: 'none' }], SLIDE));
+        }
+      }
+    }
+    document.getElementById('archive').addEventListener('click', archiveVisible);
+
+    function startOfToday() { return new Date().setHours(0, 0, 0, 0); }
+    const resetButtons = [
+      { el: document.getElementById('reset-today'), label: 'reset today', keep: t => t < startOfToday() },
+      { el: document.getElementById('reset-all'), label: 'reset all', keep: () => false },
+    ];
+    let resetTimer = null;
+    function disarmReset() {
+      clearTimeout(resetTimer);
+      resetTimer = null;
+      for (const b of resetButtons) { b.el.classList.remove('confirm'); b.el.textContent = b.label; }
+    }
+    for (const b of resetButtons) {
+      b.el.addEventListener('click', () => {
+        if (!b.el.classList.contains('confirm')) {
+          disarmReset();
+          b.el.classList.add('confirm');
+          b.el.textContent = (cat === 'all' ? 'really ' + b.label : b.label + ' in ' + CATS.find(([id]) => id === cat)[1]) + '? click again';
+          resetTimer = setTimeout(disarmReset, 4000);
+          return;
+        }
+        disarmReset();
+        const kept = {};
+        const here = cat === 'all' ? null : new Set(ITEMS.filter(inCat).flatMap(idsOf));
+        for (const id of Object.keys(seen)) if (b.keep(seen[id]) || (here && !here.has(id))) kept[id] = seen[id];
+        seen = kept;
+        writeSeen(seen);
+
+        if (view === 'seen' && !(here ? ITEMS.filter(inCat).some(isSeen) : Object.keys(seen).length)) location.hash = addressOf(cat, false);
+        else renderList();
+      });
+    }
+
+    function setViewFromHash() {
+      const parts = location.hash.slice(1).toLowerCase().split('/');
+      view = parts[0] === 'removed' ? 'removed' : parts.includes('seen') ? 'seen' : 'unseen';
+      cat = CATS.some(([id]) => id === parts[0]) ? parts[0] : 'all';
+    }
+    window.addEventListener('hashchange', () => {
+      setViewFromHash();
+      renderList();
+      window.scrollTo(0, 0);
+    });
+    const footer = document.getElementById('footer');
+    footer.replaceChildren();
+    if (UPDATED) {
+      footer.appendChild(document.createTextNode('Updated ' + new Date(UPDATED).toLocaleString() + ' | '));
+    }
+    footer.appendChild(link('', 'removed (' + REMOVED.length + ')', '#removed'));
+    footer.appendChild(document.createTextNode(' | '));
+    footer.appendChild(link('', 'Source', 'https://github.com/TalalMash/Posyfeed'));
+    setViewFromHash();
+    renderList();
+  </script>
+</body>
+</html>

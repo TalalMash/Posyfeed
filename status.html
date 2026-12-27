@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#2c4033">
+  <title>Posyfeed Status</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 22 22'%3E%3Cstyle%3Epath%7Bfill:%232c4033%7D@media(prefers-color-scheme:dark)%7Bpath%7Bfill:%23eef3ef%7D%7D%3C/style%3E%3Cpath d='M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z'/%3E%3Cpath transform='rotate(90 12 12)' d='M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z'/%3E%3Cpath transform='rotate(180 12 12)' d='M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z'/%3E%3Cpath transform='rotate(270 12 12)' d='M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --page: #fff;
+      --bg: #f6f6ef;
+      --fg: #111;
+      --muted: #6e6e67;
+      --line: #dfdfd5;
+      --head: #2c4033;
+      --head-fg: #eef3ef;
+      --head-nav: #d5e2d9;
+      --head-sub: #b9ccbf;
+      --bar-bg: #dce3dd;
+      --bar-fg: #2c4033;
+      --err: #b3261e;
+      --err-bg: rgba(179, 38, 30, 0.11);
+      --warn: #8a5600;
+      --warn-bg: rgba(138, 86, 0, 0.12);
+      --idle: #4b5c6b;
+      --idle-bg: rgba(75, 92, 107, 0.11);
+      --ok: #25603a;
+      --ok-bg: rgba(37, 96, 58, 0.12);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #181a1b;
+        --bg: #181a1b;
+        --fg: #e8e6e3;
+        --muted: #9a9a92;
+        --line: #2d3133;
+        --bar-bg: #29312c;
+        --bar-fg: #6da87e;
+        --err: #ff8a80;
+        --err-bg: rgba(255, 138, 128, 0.14);
+        --warn: #f0b85a;
+        --warn-bg: rgba(240, 184, 90, 0.14);
+        --idle: #9fb3c4;
+        --idle-bg: rgba(159, 179, 196, 0.14);
+        --ok: #7ac490;
+        --ok-bg: rgba(122, 196, 144, 0.15);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--fg);
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+    #page { width: 88%; max-width: 1100px; margin: 0.5rem auto; background: var(--bg); min-height: calc(100vh - 1rem); }
+    @media (max-width: 900px) { #page { width: 100%; margin: 0; min-height: 100vh; } }
+    header {
+      background: var(--head);
+      color: var(--head-fg);
+      padding: 0.65rem 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 0.5rem; color: var(--head-fg); text-decoration: none; font-weight: bold; font-size: 1.2rem; }
+    .logo { width: 1.6rem; height: 1.6rem; fill: var(--head-fg); }
+    nav { display: flex; align-items: center; gap: 0.9rem; font-size: 0.92rem; }
+    nav a, nav button {
+      color: var(--head-nav); text-decoration: none; background: none; border: 0; padding: 0;
+      font: inherit; cursor: pointer;
+    }
+    nav a:hover, nav button:hover { text-decoration: underline; }
+    #poll-note { color: var(--head-sub); font-size: 0.85rem; }
+
+    section { padding: 0.85rem 0.9rem; border-bottom: 1px solid var(--line); }
+    .state-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+    .pill {
+      display: inline-block; padding: 0.14rem 0.5rem; border-radius: 0.25rem;
+      font-size: 0.78rem; font-weight: bold; letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .pill.running { background: var(--ok-bg); color: var(--ok); }
+    .pill.idle { background: var(--idle-bg); color: var(--idle); }
+    .state-title { font-weight: bold; font-size: 1.05rem; }
+    .state-meta { color: var(--muted); font-size: 0.9rem; }
+
+    .progress-wrap { margin-top: 0.65rem; }
+    .progress-wrap[hidden] { display: none; }
+    .bar {
+      width: 100%; height: 0.65rem; background: var(--bar-bg); border-radius: 999px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; background: var(--bar-fg); width: 0%; transition: width 0.25s ease;
+    }
+    .bar.indeterminate .bar-fill {
+      width: 35%; animation: slide 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes slide { from { margin-left: 0%; } to { margin-left: 65%; } }
+    .progress-text {
+      display: flex; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap;
+      margin-top: 0.35rem; font-size: 0.9rem; color: var(--muted);
+    }
+    .progress-detail { color: var(--fg); overflow-wrap: anywhere; }
+
+    .facts {
+      display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.9rem;
+      margin-top: 0.7rem; font-size: 0.9rem;
+    }
+    .facts dt { color: var(--muted); white-space: nowrap; }
+    .facts dd { margin: 0; overflow-wrap: anywhere; }
+    .ok-text { color: var(--ok); font-weight: bold; }
+    .err-text { color: var(--err); font-weight: bold; }
+    .warn-text { color: var(--warn); }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+      padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); font-size: 0.92rem;
+    }
+    .filters, .controls { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; }
+    .tab, .toggle {
+      background: none; border: 0; padding: 0.15rem 0; font: inherit; color: var(--muted); cursor: pointer;
+      text-decoration: none;
+    }
+    .tab:hover, .toggle:hover { text-decoration: underline; }
+    .tab.on { color: var(--fg); font-weight: bold; text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
+    .toggle { text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
+
+    .logs { padding: 0.35rem 0 1.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88rem; }
+    .row {
+      display: grid; grid-template-columns: auto auto 1fr; gap: 0.45rem 0.65rem; align-items: baseline;
+      padding: 0.32rem 0.9rem; border-bottom: 1px solid var(--line);
+    }
+    .row:last-child { border-bottom: 0; }
+    .ts { color: var(--muted); white-space: nowrap; font-size: 0.82rem; }
+    .lvl {
+      font-size: 0.74rem; font-weight: bold; padding: 0.08rem 0.36rem; border-radius: 0.2rem;
+      text-align: center; min-width: 3.1rem; text-transform: uppercase;
+    }
+    .lvl.error { background: var(--err-bg); color: var(--err); }
+    .lvl.warn { background: var(--warn-bg); color: var(--warn); }
+    .lvl.info { color: var(--muted); }
+    .msg { overflow-wrap: anywhere; }
+    .row.error .msg { color: var(--err); }
+    .empty { padding: 1.5rem 0.9rem; color: var(--muted); font-family: Verdana, Geneva, sans-serif; }
+
+    @media (max-width: 600px) {
+      .facts { grid-template-columns: 1fr; gap: 0.15rem; }
+      .facts dt { margin-top: 0.35rem; font-size: 0.82rem; }
+      .row { grid-template-columns: auto 1fr; }
+      .row .msg { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="page">
+    <header>
+      <a class="brand" href="/status">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></svg>
+        <span>Posyfeed Status</span>
+      </a>
+      <nav>
+        <span id="poll-note"></span>
+        <button id="refresh" type="button">refresh</button>
+        <a href="/">feed</a>
+      </nav>
+    </header>
+
+    <section>
+      <div class="state-row">
+        <span id="state-pill" class="pill idle">idle</span>
+        <span id="state-title" class="state-title"></span>
+        <span id="state-meta" class="state-meta"></span>
+      </div>
+
+      <div id="progress-wrap" class="progress-wrap" hidden>
+        <div id="bar" class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+        <div class="progress-text">
+          <span id="progress-detail" class="progress-detail"></span>
+          <span id="progress-count"></span>
+        </div>
+      </div>
+
+      <dl class="facts" id="facts"></dl>
+    </section>
+
+    <div class="toolbar">
+      <div class="filters" id="filters">
+        <button class="tab" data-f="issues" type="button">issues</button>
+        <button class="tab" data-f="error" type="button">errors</button>
+        <button class="tab" data-f="warn" type="button">warnings</button>
+        <button class="tab" data-f="all" type="button">all</button>
+      </div>
+      <div class="controls">
+        <button class="toggle" id="scope" type="button">all runs</button>
+      </div>
+    </div>
+
+    <div id="logs" class="logs"></div>
+  </div>
+
+  <script>
+    let data = %%STATUS%%;
+    let clockOffset = Date.now() - (data.nowMs || Date.now());
+    let filter = (data.entries || []).some(e => e.level === 'error' || e.level === 'warn') ? 'issues' : 'all';
+    let latestOnly = false;
+    let pollErr = '';
+    let timer = null;
+
+    function nowServer() { return Date.now() - clockOffset; }
+
+    function fmtDur(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      if (s >= 3600) {
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        return h + 'h ' + String(m).padStart(2, '0') + 'm';
+      }
+      if (s >= 60) {
+        return Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
+      }
+      return s + 's';
+    }
+
+    function fmtTime(ms) {
+      if (!ms) return '—';
+      const d = new Date(ms);
+      return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function fmtClock(ms) {
+      if (!ms) return '';
+      return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function fmtAgo(ms) {
+      if (!ms) return '';
+      const diff = nowServer() - ms;
+      if (diff < 0) return 'in ' + fmtDur(-diff);
+      return fmtDur(diff) + ' ago';
+    }
+
+    function scopedEntries() {
+      const all = data.entries || [];
+      if (!latestOnly || !data.runId) return all;
+      return all.filter(e => e.runId === data.runId);
+    }
+
+    function normLevel(level) {
+      return level === 'error' || level === 'warn' ? level : 'info';
+    }
+
+    function matchesFilter(e, f) {
+      const lvl = normLevel(e.level);
+      if (f === 'all') return true;
+      if (f === 'issues') return lvl === 'error' || lvl === 'warn';
+      return lvl === f;
+    }
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function renderLive() {
+      const pill = document.getElementById('state-pill');
+      const title = document.getElementById('state-title');
+      const meta = document.getElementById('state-meta');
+      const wrap = document.getElementById('progress-wrap');
+      const bar = document.getElementById('bar');
+      const fill = document.getElementById('bar-fill');
+      const detail = document.getElementById('progress-detail');
+      const count = document.getElementById('progress-count');
+
+      if (data.running) {
+        pill.className = 'pill running';
+        pill.textContent = 'running';
+        title.textContent = data.phase || 'working';
+        meta.textContent = data.runStartedMs ? 'elapsed ' + fmtDur(nowServer() - data.runStartedMs) : '';
+        wrap.hidden = false;
+        if (data.total > 0) {
+          const pct = Math.min(100, Math.round((data.done / data.total) * 100));
+          bar.className = 'bar';
+          fill.style.width = pct + '%';
+          count.textContent = data.done + ' / ' + data.total + ' (' + pct + '%)';
+        } else {
+          bar.className = 'bar indeterminate';
+          fill.style.width = '';
+          count.textContent = '';
+        }
+        detail.textContent = data.detail || 'Working…';
+      } else {
+        pill.className = 'pill idle';
+        pill.textContent = 'idle';
+        wrap.hidden = true;
+        if (data.nextRunMs) {
+          const left = data.nextRunMs - nowServer();
+          title.textContent = left > 0 ? 'Next run in ' + fmtDur(left) : 'Next run starting soon';
+          meta.textContent = 'at ' + fmtClock(data.nextRunMs);
+        } else {
+          title.textContent = 'Waiting';
+          meta.textContent = '';
+        }
+      }
+
+      const pollNote = document.getElementById('poll-note');
+      if (pollErr) {
+        pollNote.textContent = 'offline: ' + pollErr;
+      } else {
+        pollNote.textContent = data.running ? 'live (3s)' : 'live (15s)';
+      }
+    }
+
+    function renderAll() {
+      renderLive();
+
+      const facts = document.getElementById('facts');
+      facts.replaceChildren();
+      const addFact = (label, build) => {
+        facts.appendChild(el('dt', '', label));
+        const dd = el('dd', '');
+        build(dd);
+        facts.appendChild(dd);
+      };
+
+      addFact('Last run', dd => {
+        const r = data.lastRun;
+        if (!r) {
+          dd.textContent = 'No completed run recorded yet';
+          return;
+        }
+        dd.appendChild(el('span', r.ok ? 'ok-text' : 'err-text', r.ok ? 'OK' : 'FAILED'));
+        dd.appendChild(document.createTextNode(' · ' + fmtAgo(r.finishedMs) + ' (' + fmtTime(r.finishedMs) + ', took ' + fmtDur(r.durationMs) + ')'));
+        if (r.ok) {
+          dd.appendChild(document.createElement('br'));
+          const stats = [r.scraped + ' scraped'];
+          if (typeof r.skipped === 'number') stats.push(r.skipped + ' skipped');
+          stats.push(r.fresh + ' new', r.ranked + ' ranked', r.items + ' on file');
+          dd.appendChild(document.createTextNode(stats.join(' · ') + ' · '));
+          dd.appendChild(el('span', r.errors > 0 ? 'err-text' : '', r.errors + ' err'));
+          dd.appendChild(document.createTextNode(' · '));
+          dd.appendChild(el('span', r.warnings > 0 ? 'warn-text' : '', r.warnings + ' warn'));
+        } else if (r.message) {
+          dd.appendChild(document.createElement('br'));
+          dd.appendChild(el('span', 'err-text', r.message));
+        }
+      });
+
+      addFact('Cloudflare', dd => {
+        const p = data.lastPublish;
+        if (!p) {
+          dd.textContent = 'No upload recorded yet';
+          return;
+        }
+        dd.appendChild(el('span', p.ok ? 'ok-text' : 'err-text', p.ok ? 'Published' : 'Failed'));
+        dd.appendChild(document.createTextNode(' · ' + fmtAgo(p.ts) + ' (' + fmtTime(p.ts) + ')'));
+        if (!p.ok && p.message) {
+          dd.appendChild(document.createElement('br'));
+          dd.appendChild(el('span', 'err-text', p.message));
+        }
+      });
+
+      addFact('Daemon', dd => {
+        dd.textContent = 'Started ' + fmtTime(data.startedMs) + ' (up ' + fmtDur(nowServer() - data.startedMs) + ')';
+      });
+
+      const list = scopedEntries();
+      const counts = { issues: 0, error: 0, warn: 0, all: list.length };
+      for (const e of list) {
+        const lvl = normLevel(e.level);
+        if (lvl === 'error') { counts.error++; counts.issues++; }
+        else if (lvl === 'warn') { counts.warn++; counts.issues++; }
+      }
+      for (const btn of document.querySelectorAll('#filters .tab')) {
+        const f = btn.dataset.f;
+        const label = f === 'error' ? 'errors' : f === 'warn' ? 'warnings' : f;
+        btn.textContent = label + ' (' + counts[f] + ')';
+        btn.classList.toggle('on', f === filter);
+      }
+      document.getElementById('scope').textContent = latestOnly ? 'latest run only' : 'all runs';
+
+      const shown = list.filter(e => matchesFilter(e, filter)).slice().reverse();
+      const box = document.getElementById('logs');
+      box.replaceChildren();
+      if (!shown.length) {
+        const label = filter === 'issues' ? 'issues (errors or warnings)' : filter === 'error' ? 'errors' : filter === 'warn' ? 'warnings' : 'log entries';
+        box.appendChild(el('div', 'empty', 'No ' + label + ' yet.'));
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      for (const e of shown) {
+        const lvl = normLevel(e.level);
+        const row = el('div', 'row ' + lvl);
+        row.appendChild(el('span', 'ts', fmtTime(e.ts)));
+        row.appendChild(el('span', 'lvl ' + lvl, lvl === 'error' ? 'ERR' : lvl.toUpperCase()));
+        row.appendChild(el('span', 'msg', e.msg));
+        frag.appendChild(row);
+      }
+      box.appendChild(frag);
+    }
+
+    async function poll() {
+      clearTimeout(timer);
+      try {
+        const res = await fetch('/status.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+        clockOffset = Date.now() - (data.nowMs || Date.now());
+        pollErr = '';
+        renderAll();
+      } catch (e) {
+        pollErr = e.message || 'cannot reach server';
+        renderLive();
+      }
+      timer = setTimeout(poll, data.running ? 3000 : 15000);
+    }
+
+    document.getElementById('filters').addEventListener('click', ev => {
+      const btn = ev.target.closest('.tab');
+      if (!btn) return;
+      filter = btn.dataset.f;
+      renderAll();
+    });
+    document.getElementById('scope').addEventListener('click', () => {
+      latestOnly = !latestOnly;
+      renderAll();
+    });
+    document.getElementById('refresh').addEventListener('click', () => poll());
+
+    renderAll();
+    setInterval(renderLive, 1000);
+    timer = setTimeout(poll, data.running ? 3000 : 15000);
+  </script>
+</body>
+</html>

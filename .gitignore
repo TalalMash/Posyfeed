@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+config.json
+items.json
+status.json
+public/
+crawl-cache.json
