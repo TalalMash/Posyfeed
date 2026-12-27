@@ -73,7 +73,7 @@ cd ~/posyfeed && exec python3 posyfeed.py >> ~/logs/posyfeed.log 2>&1
 Copy files from your machine and start it:
 
 ```sh
-scp -P 8022 posyfeed.py defaults.json template.html status.html worker.js USER@BOX:posyfeed/
+scp -P 8022 posyfeed.py defaults.json template.html status.html USER@BOX:posyfeed/
 ssh -p 8022 USER@BOX 'chmod +x ~/.termux/boot/start-posyfeed && nohup setsid ~/.termux/boot/start-posyfeed >/dev/null 2>&1 </dev/null &'
 ```
 

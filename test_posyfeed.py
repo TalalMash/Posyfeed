@@ -412,14 +412,15 @@ class PosyfeedTests(unittest.TestCase):
 
     def test_publisher(self):
         seen = []
+        session_calls = [0]
 
         class MockCF(BaseHTTPRequestHandler):
-            def _reply(self, payload):
+            def _reply(self, payload, status=200):
                 length = int(self.headers.get("Content-Length", "0"))
                 body = self.rfile.read(length).decode("utf-8", errors="replace") if length else ""
                 seen.append((self.command, self.path, self.headers.get("Authorization"), body))
                 raw = json.dumps(payload).encode()
-                self.send_response(200)
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
@@ -435,7 +436,24 @@ class PosyfeedTests(unittest.TestCase):
                 self._reply({"success": True})
 
             def do_POST(self):
-                self._reply({"success": True})
+                if self.path.endswith("/assets-upload-session"):
+                    session_calls[0] += 1
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(length).decode("utf-8", errors="replace")
+                    seen.append((self.command, self.path, self.headers.get("Authorization"), raw))
+                    manifest = json.loads(raw)["manifest"]
+                    buckets = [sorted({v["hash"] for v in manifest.values()})] if session_calls[0] == 1 else []
+                    jwt = "UPLOAD_JWT" if buckets else "DEDUP_COMPLETION_JWT"
+                    resp = json.dumps({"success": True, "result": {"jwt": jwt, "buckets": buckets}}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(resp)))
+                    self.end_headers()
+                    self.wfile.write(resp)
+                elif self.path.endswith("/workers/assets/upload?base64=true"):
+                    self._reply({"success": True, "result": {"jwt": "COMPLETION_JWT"}}, status=201)
+                else:
+                    self._reply({"success": True})
 
             def log_message(self, *_):
                 pass
@@ -451,11 +469,17 @@ class PosyfeedTests(unittest.TestCase):
             pub = pf.Publisher(f"http://127.0.0.1:{srv.server_address[1]}", cf_dir)
             self.assertTrue(pub.publish(str(page)))
             self.assertFalse(pub.publish(str(page)))
-            self.assertEqual(len(seen), 4)
-            self.assertIn("<html>one", seen[2][3])
+            # GET /accounts, GET /scripts, POST session, POST upload, PUT script, POST subdomain
+            self.assertEqual(len(seen), 6)
+            self.assertEqual(seen[3][2], "Bearer UPLOAD_JWT")
+            self.assertIn(pf.base64.b64encode(b"<html>one").decode(), seen[3][3])
+            self.assertIn('"COMPLETION_JWT"', seen[4][3])
+            self.assertNotIn("main_module", seen[4][3])
+            # Second publish when Cloudflare already has all hashes (buckets=[]) skips upload
             page.write_text("<html>two", encoding="utf-8")
             self.assertTrue(pub.publish(str(page)))
-            self.assertEqual(len(seen), 5)
+            self.assertEqual(len(seen), 8)
+            self.assertIn('"DEDUP_COMPLETION_JWT"', seen[7][3])
         finally:
             srv.shutdown()
             srv.server_close()

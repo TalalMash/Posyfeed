@@ -94,7 +94,8 @@ Or pipe prompts to any stdin/stdout CLI (`{system}` is optional):
 
 ## Cloudflare Workers (Optional)
 
-Save a token with **Workers Scripts: Edit** permission to publish `public/index.html` as a `posyfeed` Worker on change:
+Save a token with **Workers Scripts: Edit** permission to publish `public/index.html` and static assets to a `posyfeed`
+Workers Static Assets site (no Worker script, unlimited free static requests) on change:
 
 ```bash
 mkdir -p ~/.config/posyfeed

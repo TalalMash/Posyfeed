@@ -2,6 +2,7 @@ import base64
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+import hashlib
 import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -45,7 +46,31 @@ FAVICON_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rec
 FAVICON_PNG = base64.b64decode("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")
 CF_API = "https://api.cloudflare.com/client/v4"
 CF_WORKER = "posyfeed"
-CF_METADATA = '{"main_module":"worker.js","compatibility_date":"2026-12-01"}'
+CF_COMPAT_DATE = "2026-12-01"
+CF_HEADERS = (
+    "/\n"
+    f"  Cache-Control: {PAGE_CACHE}\n"
+    f"  Content-Security-Policy: {CSP_PAGE}\n"
+    "  Referrer-Policy: no-referrer\n"
+    "  X-Content-Type-Options: nosniff\n"
+    "\n"
+    "/robots.txt\n"
+    "  Cache-Control: public, max-age=86400\n"
+    "  X-Content-Type-Options: nosniff\n"
+    "\n"
+    "/favicon.svg\n"
+    "  Cache-Control: public, max-age=86400\n"
+    "  X-Content-Type-Options: nosniff\n"
+    "\n"
+    "/favicon.png\n"
+    "  Cache-Control: public, max-age=86400\n"
+    "  X-Content-Type-Options: nosniff\n"
+    "\n"
+    "/apple-touch-icon.png\n"
+    "  Cache-Control: public, max-age=86400\n"
+    "  X-Content-Type-Options: nosniff\n"
+)
+CF_REDIRECTS = "/index.html / 301\n"
 STOP_WORDS = frozenset({"the", "and", "for", "with", "that", "this", "from", "you", "your", "are", "how", "why", "what", "show", "ask", "about", "into", "have", "has", "was", "not", "but", "can", "its"})
 TZ_OFFSETS = {"EST": -300, "EDT": -240, "PST": -480, "PDT": -420, "GMT": 0, "UTC": 0, "Z": 0}
 USAGE = (
@@ -1812,6 +1837,16 @@ def serve_start(addr, page_path):
     return srv
 
 
+def _multipart(parts):
+    boundary = f"posyfeed-{secrets.token_hex(16)}"
+    body = bytearray()
+    for name, filename, kind, data in parts:
+        fn = f'; filename="{filename}"' if filename else ""
+        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"{fn}\r\nContent-Type: {kind}\r\n\r\n'.encode() + data + b"\r\n")
+    body.extend(f"--{boundary}--\r\n".encode())
+    return f"multipart/form-data; boundary={boundary}", bytes(body)
+
+
 class Publisher:
     def __init__(self, api, directory):
         self.api, self.dir = api, Path(directory)
@@ -1821,9 +1856,12 @@ class Publisher:
         d = Path.home() / ".config" / "posyfeed"
         return cls(CF_API, d) if (d / "cf-auth").is_file() else None
 
-    def _call(self, method, path, body=None):
-        k, _, v = (self.dir / "cf-auth").read_text(encoding="utf-8").strip().partition(":")
-        hdrs = {k.strip(): v.strip()}
+    def _call(self, method, path, body=None, auth=None):
+        if auth is None:
+            k, _, v = (self.dir / "cf-auth").read_text(encoding="utf-8").strip().partition(":")
+            hdrs = {k.strip(): v.strip()}
+        else:
+            hdrs = {"Authorization": f"Bearer {auth}"}
         data = None
         if body is not None:
             hdrs["Content-Type"], data = body
@@ -1833,6 +1871,7 @@ class Publisher:
                 raw = resp.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as e:
             raw = e.read().decode("utf-8", errors="replace")
+            e.close()
         except Exception as e:
             raise RuntimeError(str(e)[:200]) from e
         try:
@@ -1860,28 +1899,60 @@ class Publisher:
 
     def publish(self, page_path):
         page = Path(page_path).read_bytes()
-        h = fingerprint(page)
+        assets = {
+            "/index.html": ("text/html; charset=utf-8", page),
+            "/robots.txt": ("text/plain; charset=utf-8", ROBOTS_TXT),
+            "/favicon.svg": ("image/svg+xml", FAVICON_SVG),
+            "/favicon.png": ("image/png", FAVICON_PNG),
+            "/apple-touch-icon.png": ("image/png", FAVICON_PNG),
+        }
+        manifest, by_hash = {}, {}
+        for path, (ctype, data) in assets.items():
+            fh = hashlib.sha256(ctype.encode("utf-8") + b"\0" + data).hexdigest()[:32]
+            manifest[path] = {"hash": fh, "size": len(data)}
+            by_hash[fh] = (ctype, data)
+        h = fingerprint(json.dumps({"m": manifest, "h": CF_HEADERS, "r": CF_REDIRECTS}, sort_keys=True).encode("utf-8"))
         up = self.dir / "cf-uploaded"
         last = up.read_text(encoding="utf-8").strip() if up.is_file() else None
         if last == h:
             return False
-        scripts = f"/accounts/{self._account()}/workers/scripts"
+        aid = self._account()
+        scripts = f"/accounts/{aid}/workers/scripts"
         first = last is None
         if first and any(isinstance(s, dict) and s.get("id") == CF_WORKER for s in (self._call("GET", scripts).get("result") or [])):
             raise RuntimeError(f"this account already has a Worker called '{CF_WORKER}'; create an empty file {up} to replace it")
-        boundary = f"posyfeed-{secrets.token_hex(16)}"
-        parts = [
-            ("metadata", "application/json", CF_METADATA.encode()),
-            ("worker.js", "application/javascript+module", (APP_DIR / "worker.js").read_bytes()),
-            ("./index.html", "text/plain", page),
-            ("./etag.txt", "text/plain", h.encode()),
-        ]
-        body = bytearray()
-        for name, kind, data in parts:
-            fn = "" if name == "metadata" else f'; filename="{name}"'
-            body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"{fn}\r\nContent-Type: {kind}\r\n\r\n'.encode() + data + b"\r\n")
-        body.extend(f"--{boundary}--\r\n".encode())
-        self._call("PUT", f"{scripts}/{CF_WORKER}", (f"multipart/form-data; boundary={boundary}", bytes(body)))
+        sess = self._call(
+            "POST",
+            f"{scripts}/{CF_WORKER}/assets-upload-session",
+            ("application/json", json.dumps({"manifest": manifest}).encode("utf-8")),
+        ).get("result") or {}
+        jwt = sess.get("jwt")
+        buckets = sess.get("buckets") or []
+        if not isinstance(jwt, str) or not jwt:
+            raise RuntimeError("Cloudflare did not return an asset upload token")
+        if buckets:
+            completion = None
+            for bucket in buckets:
+                parts = [(fh, fh, by_hash[fh][0], base64.b64encode(by_hash[fh][1])) for fh in bucket if fh in by_hash]
+                res = self._call("POST", f"/accounts/{aid}/workers/assets/upload?base64=true", _multipart(parts), auth=jwt).get("result") or {}
+                if isinstance(res.get("jwt"), str) and res["jwt"]:
+                    completion = res["jwt"]
+            if not completion:
+                raise RuntimeError("Cloudflare did not return an asset completion token")
+            jwt = completion
+        meta = {
+            "compatibility_date": CF_COMPAT_DATE,
+            "assets": {
+                "jwt": jwt,
+                "config": {
+                    "html_handling": "auto-trailing-slash",
+                    "not_found_handling": "none",
+                    "_headers": CF_HEADERS,
+                    "_redirects": CF_REDIRECTS,
+                },
+            },
+        }
+        self._call("PUT", f"{scripts}/{CF_WORKER}", _multipart([("metadata", None, "application/json", json.dumps(meta).encode("utf-8"))]))
         up.write_text(h, encoding="utf-8")
         if first:
             self._call("POST", f"{scripts}/{CF_WORKER}/subdomain", ("application/json", b'{"enabled":true,"previews_enabled":false}'))
