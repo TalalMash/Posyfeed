@@ -12,7 +12,8 @@ Live site: [posyfeed.com](https://posyfeed.com)
 
 - **Progressive enhancement**: pre-rendered single static HTML file — category filtering (`tech`, `AI`, `science`,
   `making`), `show more` pagination, and the `removed` view all work in pure HTML/CSS with JavaScript disabled. Enabling
-  JavaScript adds local `seen`/`unseen` tracking, `top by week` sorting, and archive/undo with zero layout shift.
+  JavaScript adds local `seen`/`unseen` tracking, `top by week` sorting, font-size scaling, and archive/undo with zero
+  layout shift.
 - **Transparent filtering**: every dropped story is kept in `#removed` with the model's one-line reason; `items.json`
   caches judged stories so only new items hit the model. See the full prompt in [`build_prompt`](posyfeed.py) and topic
   lists in [defaults.json](defaults.json).
@@ -22,6 +23,8 @@ Live site: [posyfeed.com](https://posyfeed.com)
   niche posts that miss the front page still surface.
 - **Single-file Python (stdlib only)**: zero pip dependencies, built-in scheduler and HTTP server, optional Cloudflare
   Workers publishing.
+
+<img src="assets/status.png" width="680" alt="Posyfeed status page screenshot">
 
 ## Requirements
 

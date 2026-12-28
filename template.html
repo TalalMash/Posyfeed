@@ -6,11 +6,11 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#2c4033">
   <title>Posyfeed — Upbeat science &amp; tech news</title>
-  <meta name="description" content="Filtered upbeat science, tech, AI, and making news from Hacker News, Reddit, and engineering feeds — without doom, politics, or noise.">
+  <meta name="description" content="A calmer feed for science, tech, AI, and maker projects — filtered from Hacker News, Reddit, and engineering feeds without doom, politics, or noise.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Posyfeed">
-  <meta property="og:title" content="Posyfeed — Upbeat science &amp; tech news">
-  <meta property="og:description" content="Filtered upbeat science, tech, AI, and making news from Hacker News, Reddit, and engineering feeds — without doom, politics, or noise.">
+  <meta property="og:title" content="Posyfeed — A calmer feed for science, tech, and maker projects">
+  <meta property="og:description" content="A calmer feed for science, tech, AI, and maker projects — filtered from Hacker News, Reddit, and engineering feeds without doom, politics, or noise.">
   <meta name="twitter:card" content="summary">%%HEAD%%
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
@@ -43,7 +43,7 @@
     }
 
     body.neg { --head: #6b2f3a; --head-fg: #f6ecee; --head-nav: #e6cdd2; --head-sub: #cfaab2; --logo: #f6ecee; }
-    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    html { font-size: 80%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     body {
       margin: 0;
       background: var(--page);
@@ -51,7 +51,7 @@
       font-family: Verdana, Geneva, sans-serif;
       font-size: var(--title);
     }
-    #page { width: 85%; max-width: 1200px; margin: 0.5rem auto; background: var(--bg); }
+    #page { width: 85%; max-width: 75rem; margin: 0.5rem auto; background: var(--bg); }
     @media (max-width: 900px) { #page { width: 100%; margin: 0; } }
 
     header { position: relative; z-index: 2; background: var(--head); padding: 0.55rem 0.6rem 0.5rem; }
@@ -86,10 +86,20 @@
     }
     .neg .sort { margin-right: 0; }
 
-    .cats { display: flex; gap: 0.9em; margin-top: 0.45rem; font-size: var(--meta); }
+    .bar { display: flex; align-items: baseline; gap: 0.9em; margin-top: 0.45rem; }
+    .cats { display: flex; gap: 0.9em; font-size: var(--meta); }
     .cats a { padding: 0.3rem 0; color: var(--head-nav); text-decoration: none; white-space: nowrap; }
-    .cats[hidden], .cats a[hidden] { display: none; }
+    .cats[hidden], .cats a[hidden], .font-ctrl[hidden] { display: none; }
     .cats a[aria-current] { font-weight: bold; color: #fff; text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
+    .font-ctrl { display: flex; align-items: baseline; margin-left: auto; font-size: var(--meta); color: var(--head-nav); white-space: nowrap; user-select: none; -webkit-user-select: none; }
+    .font-ctrl button {
+      padding: 0.3rem 0.35rem; border: 0; background: none; cursor: pointer;
+      font: inherit; color: var(--head-nav); touch-action: manipulation;
+    }
+    #font-reset { padding-left: 0.15rem; padding-right: 0.15rem; }
+    #font-inc { padding-right: 0; }
+    #font-reset.custom { color: #fff; text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
+    .font-ctrl button:disabled { cursor: default; opacity: 0.45; }
     .tagline { margin-top: 0.45rem; font-size: var(--meta); color: var(--head-sub); }
 
     main { padding: 0.5rem 0 0.3rem; }
@@ -132,7 +142,7 @@
     html:not(.js) #removed:target ~ #page .logo { display: none; }
     html:not(.js) #removed:target ~ #page .wilted { display: block; }
     html:not(.js) #removed:target ~ #page .tagline-pos,
-    html:not(.js) #removed:target ~ #page .cats,
+    html:not(.js) #removed:target ~ #page .bar,
     html:not(.js) #removed:target ~ #page #list { display: none; }
     html:not(.js) #removed:target ~ #page .tagline-neg,
     html:not(.js) #removed:target ~ #page #removed-list { display: block; }
@@ -152,7 +162,7 @@
       -webkit-tap-highlight-color: transparent;
     }
     @media (min-width: 901px) {
-      #archive { right: calc(max(7.5%, (100% - 1200px) / 2) + 0.6rem); }
+      #archive { right: calc(max(7.5%, (100% - 75rem) / 2) + 0.6rem); }
     }
     #archive:active { transform: scale(0.95); }
     #archive:focus-visible { outline: 2px solid var(--head-fg); outline-offset: 2px; }
@@ -160,6 +170,8 @@
     @media (hover: hover) and (pointer: fine) {
       nav a:hover, .cats a:hover { text-decoration: underline; }
       .sort:hover { -webkit-text-decoration-style: solid; text-decoration-style: solid; }
+      .font-ctrl button:not(:disabled):hover { color: #fff; }
+      #font-reset:hover { text-decoration: underline; -webkit-text-decoration-style: solid; text-decoration-style: solid; }
       a.t:hover { text-decoration: underline; }
       .meta a:hover { text-decoration: underline; }
       footer a:hover { color: var(--fg); }
@@ -196,20 +208,25 @@
       transform: translateY(0);
     }
     @media (min-width: 901px) {
-      #toast { right: calc(max(7.5%, (100% - 1200px) / 2) + 0.6rem); }
+      #toast { right: calc(max(7.5%, (100% - 75rem) / 2) + 0.6rem); }
     }
 
     @media (max-width: 600px) {
-      html { font-size: 80%; }
+      html { font-size: 70%; }
       .rank { flex-basis: 2.1rem; padding-right: 0.3rem; }
 
       nav { font-size: 1rem; white-space: nowrap; }
       nav a + a { margin-left: 0.55em; }
       .sort { margin-right: 0.55em; }
 
-      .cats { gap: 0; margin: 0 0 -0.45rem -0.6rem; font-size: 1rem; }
-      .cats a { padding: 0.85rem 0.8rem; }
+      .bar { flex-wrap: wrap; gap: 0; margin: 0 -0.6rem -0.45rem -0.6rem; }
+      .cats { gap: 0; font-size: 1rem; }
+      .cats a { padding: 0.85rem 0.55rem; }
       .cats a:first-child { padding-left: 0.6rem; }
+      .font-ctrl { font-size: 1rem; }
+      .font-ctrl button { padding: 0.85rem 0.35rem; }
+      #font-reset { padding-left: 0.15rem; padding-right: 0.15rem; }
+      #font-inc { padding-right: 0.6rem; }
       .top { column-gap: 0.5rem; grid-template-areas: "brand nav" "tag tag" "note note"; }
       #note, #resets { margin-top: 0.3rem; }
     }
@@ -225,7 +242,7 @@
       <div class="top">
         <div class="left">
           <h1 class="brand"><a href="/"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></svg><svg class="logo wilted" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) rotate(45) scale(0.84) translate(-12 -12)"><path d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(90 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(180 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/><path transform="rotate(270 12 12)" d="M13.35 10.65V6.7a4.5 4.5 0 0 1 4.5-4.5h2.95q1 0 1 1v2.95a4.5 4.5 0 0 1-4.5 4.5z"/></g></svg><span>Posyfeed</span></a></h1>
-          <div class="tagline tagline-pos">Filtered upbeat science &amp; tech news</div>
+          <div class="tagline tagline-pos">A calmer feed for science, tech, and maker projects</div>
           <div class="tagline tagline-neg" aria-hidden="true">Filtered by AI: off-topic, low quality or negative</div>
         </div>
         <div class="right">
@@ -235,7 +252,10 @@
           <div id="resets" hidden><button class="rb" id="reset-today" type="button">reset today</button> | <button class="rb" id="reset-all" type="button">reset all</button></div>
         </div>
       </div>
-      <div class="cats" id="cats" role="navigation" aria-label="Category"%%CATS_ATTR%%>%%CATS%%</div>
+      <div class="bar">
+        <div class="cats" id="cats" role="navigation" aria-label="Category"%%CATS_ATTR%%>%%CATS%%</div>
+        <div class="font-ctrl" id="font-ctrl" hidden><button type="button" id="font-dec" aria-label="Smaller font" title="Smaller font">&minus;</button><button type="button" id="font-reset" title="Reset font size">Font</button><button type="button" id="font-inc" aria-label="Larger font" title="Larger font">+</button></div>
+      </div>
     </header>
     <main id="list">%%INITIAL%%</main>
     <section id="removed-list" class="nojs-removed" aria-label="Removed stories">%%INITIAL_REMOVED%%</section>
@@ -400,6 +420,45 @@
     });
     updateSortButton();
 
+    const FONT_KEY = 'posyfeed-font';
+    const FONT_MIN = 50, FONT_MAX = 120, FONT_STEP = 10;
+    const mobileMq = window.matchMedia('(max-width: 600px)');
+    function defaultFont() { return mobileMq.matches ? 70 : 80; }
+    let fontPct = null;
+    try {
+      const s = +localStorage.getItem(FONT_KEY);
+      if (s >= FONT_MIN && s <= FONT_MAX) fontPct = Math.round(s / FONT_STEP) * FONT_STEP;
+    } catch {}
+    const fontCtrl = document.getElementById('font-ctrl');
+    const fontDec = document.getElementById('font-dec');
+    const fontReset = document.getElementById('font-reset');
+    const fontInc = document.getElementById('font-inc');
+    function applyFont(save) {
+      const def = defaultFont();
+      if (fontPct !== null) {
+        fontPct = Math.min(FONT_MAX, Math.max(FONT_MIN, fontPct));
+        if (fontPct === def) fontPct = null;
+      }
+      const cur = fontPct ?? def;
+      if (fontPct === null) document.documentElement.style.removeProperty('font-size');
+      else document.documentElement.style.fontSize = fontPct + '%';
+      if (save) {
+        try {
+          if (fontPct === null) localStorage.removeItem(FONT_KEY);
+          else localStorage.setItem(FONT_KEY, String(fontPct));
+        } catch {}
+      }
+      fontDec.disabled = cur <= FONT_MIN;
+      fontInc.disabled = cur >= FONT_MAX;
+      fontReset.classList.toggle('custom', fontPct !== null);
+    }
+    fontCtrl.hidden = false;
+    applyFont(false);
+    mobileMq.addEventListener?.('change', () => applyFont(false));
+    fontDec.addEventListener('click', () => { fontPct = (fontPct ?? defaultFont()) - FONT_STEP; applyFont(true); });
+    fontInc.addEventListener('click', () => { fontPct = (fontPct ?? defaultFont()) + FONT_STEP; applyFont(true); });
+    fontReset.addEventListener('click', () => { fontPct = null; applyFont(true); });
+
     function safeUrl(u) {
       try {
         const x = new URL(u);
@@ -536,7 +595,7 @@
       const label = CATS.find(([id]) => id === cat)[1];
       document.title = view === 'removed' ? 'Posyfeed — Removed' : cat === 'all' ? 'Posyfeed — Upbeat science & tech news' : 'Posyfeed — ' + label[0].toUpperCase() + label.slice(1);
       document.body.classList.toggle('neg', view === 'removed');
-      document.querySelector('.tagline').textContent = view === 'removed' ? 'Filtered by AI: off-topic, low quality or negative' : 'Filtered upbeat science & tech news';
+      document.querySelector('.tagline').textContent = view === 'removed' ? 'Filtered by AI: off-topic, low quality or negative' : 'A calmer feed for science, tech, and maker projects';
       const tc = document.querySelector('meta[name=theme-color]');
       if (tc) tc.content = view === 'removed' ? '#6b2f3a' : '#2c4033';
       const wantSeen = view === 'seen';
