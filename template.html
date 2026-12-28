@@ -111,7 +111,7 @@
     .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     a.t { color: var(--fg); text-decoration: none; }
     a.t:visited, .item.seen a.t { color: var(--visited); }
-    .dom { font-size: var(--meta); color: var(--gray); }
+    .dom, .lang { font-size: var(--meta); color: var(--gray); }
     .meta { font-size: var(--meta); color: var(--gray); }
     .meta a { color: var(--gray); text-decoration: none; }
     .why { margin-top: 0.12rem; font-size: var(--meta); color: var(--fg); opacity: 0.75; }
@@ -471,6 +471,10 @@
         return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null;
       } catch { return null; }
     }
+    function translateUrl(u) {
+      const s = safeUrl(u);
+      return s ? 'https://translate.google.com/translate?sl=auto&tl=en&hl=en&u=' + encodeURIComponent(s) : null;
+    }
     function domainOf(u) {
       try {
         const host = new URL(u).hostname.replace(/^www\./, '');
@@ -516,6 +520,7 @@
       line.appendChild(url ? link('t', item.title, url) : h('span', 't', item.title));
       const dom = domainOf(item.url);
       if (dom) line.appendChild(h('span', 'dom', ' (' + dom + ')'));
+      if (item.lang) line.appendChild(h('span', 'lang', ' [' + item.lang + ']'));
       main.appendChild(line);
 
       const meta = h('div', 'meta');
@@ -527,6 +532,11 @@
       if (comments) {
         meta.appendChild(document.createTextNode(' | '));
         meta.appendChild(link('', 'comments', comments, 'Comments on ' + item.title));
+      }
+      const tr = item.lang ? translateUrl(url) : null;
+      if (tr) {
+        meta.appendChild(document.createTextNode(' | '));
+        meta.appendChild(link('', 'translate', tr, 'Translate ' + item.title));
       }
       const also = (item.also || []).filter(a => safeUrl(a.url));
       also.forEach((a, i) => {

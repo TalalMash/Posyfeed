@@ -356,6 +356,120 @@ class PosyfeedTests(unittest.TestCase):
         self.assertNotIn('"low_hold"', shown)
         self.assertNotIn('"low_hold"', removed)
 
+    def test_multilingual_translation_rerank_and_render(self):
+        # Language code normalization and injection rejection
+        for raw, want in (
+            ("ja", "JA"),
+            ("jp", "JA"),
+            ("de", "DE"),
+            ("zh-TW", "ZH"),
+            ("zh_CN", "ZH"),
+            ("cn", "ZH"),
+            ("kr", "KO"),
+            ("en", ""),
+            ("en-US", ""),
+            ("", ""),
+            (None, ""),
+            ("Japanese", ""),
+            ("<script>", ""),
+            ("12", ""),
+        ):
+            self.assertEqual(pf.lang_of(raw), want, repr(raw))
+
+        # Additional non-US timezones and non-UTF-8 feed decoding
+        self.assertEqual(pf.parse_date("2026-12-22T21:00:00 JST"), 1_797_940_800_000)
+        self.assertEqual(pf.parse_date("2026-12-22T13:00:00 CET"), 1_797_940_800_000)
+        self.assertEqual(pf.parse_date("2026-12-22T14:00:00 CEST"), 1_797_940_800_000)
+        latin_xml = '<?xml version="1.0" encoding="ISO-8859-1"?><rss><item><title>Größte Dampflok</title></item></rss>'.encode("iso-8859-1")
+        self.assertIn("Größte Dampflok", pf._decode_body(latin_xml))
+        self.assertIn("Größte Dampflok", pf._decode_body("Größte Dampflok".encode("iso-8859-1"), "iso-8859-1"))
+        self.assertEqual(pf._decode_body(b"utf8-ok", "no-such-codec"), "utf8-ok")
+
+        # Ranking translates non-English headlines, strips accidental [LANG] prefix, leaves English verbatim
+        stories = [
+            pf.make_story("f_ja", "元素分布を映す3次元積層型X線CMOSセンサーを開発", "https://www.riken.jp/press/2026/1/", source="RIKEN"),
+            pf.make_story("f_de", "Big Boy 4014 – so funktioniert die größte aktive Dampflok der Welt", "https://www.ingenieur.de/big-boy/", source="Ingenieur.de"),
+            pf.make_story("f_en", "Original English Headline", "https://www.mpg.de/en/1", source="Max Planck"),
+        ]
+
+        def mock_ai(prompt):
+            return json.dumps([
+                {"i": 0, "vibe": "inspiring", "score": 9, "category": "science", "tag": "sensor", "why": "new sensor", "lang": "jp", "title": "[JP] 3D stacked X-ray CMOS sensor maps elemental distribution"},
+                {"i": 1, "vibe": "inspiring", "score": 8, "category": "tech", "tag": "trains", "why": "steam locomotive", "lang": "de", "title": "Big Boy 4014: how the largest active steam locomotive works"},
+                {"i": 2, "vibe": "inspiring", "score": 8, "category": "science", "tag": "physics", "why": "solid result", "lang": "en", "title": "Should Not Overwrite English"},
+            ])
+
+        ranked = pf.rank_items(stories, ["science", "machines"], ["politics"], mock_ai, 10, 1_797_484_226_420)
+        self.assertEqual(ranked[0]["title"], "3D stacked X-ray CMOS sensor maps elemental distribution")
+        self.assertEqual(ranked[0]["lang"], "JA")
+        self.assertEqual(ranked[0]["origTitle"], "元素分布を映す3次元積層型X線CMOSセンサーを開発")
+        self.assertEqual(ranked[1]["title"], "Big Boy 4014: how the largest active steam locomotive works")
+        self.assertEqual(ranked[1]["lang"], "DE")
+        self.assertEqual(ranked[2]["title"], "Original English Headline")
+        self.assertNotIn("lang", ranked[2])
+        self.assertNotIn("origTitle", ranked[2])
+
+        # State round-trip and dedupe against origTitle
+        st_path = str(self.dir / "items.json")
+        st = pf.State(judged={i["id"]: i["ts"] for i in ranked}, items=ranked)
+        st.save(st_path)
+        loaded = pf.State.load(st_path)
+        self.assertEqual(loaded.items[1]["lang"], "DE")
+        self.assertEqual(loaded.items[1]["origTitle"], "Big Boy 4014 – so funktioniert die größte aktive Dampflok der Welt")
+        dup_de = pf.make_story("f_de_dup", "Big Boy 4014 – so funktioniert die größte aktive Dampflok der Welt", "https://mirror.example/big-boy", source="Ingenieur.de")
+        self.assertEqual(pf.dedupe([dup_de], loaded), [])
+
+        # Rerank feeds origTitle back to the model and preserves translated title + lang
+        seen_prompts = []
+
+        def rerank_cmd(prompt):
+            seen_prompts.append(prompt)
+            if "very same news" in prompt:
+                return "[]"
+            arr = json.loads(prompt.split("Headlines:\n", 1)[1])
+            out = []
+            for r in arr:
+                if "Dampflok" in r["title"]:
+                    out.append({"i": r["i"], "vibe": "inspiring", "score": 9, "category": "tech", "tag": "trains", "why": "updated", "lang": "de", "title": "How Big Boy 4014 works"})
+                elif "CMOS" in r["title"]:
+                    out.append({"i": r["i"], "vibe": "neutral", "score": 3, "category": "science", "tag": "sensor", "why": "narrow", "lang": "ja", "title": "3D stacked X-ray CMOS sensor"})
+                else:
+                    out.append({"i": r["i"], "vibe": "inspiring", "score": 8, "category": "science", "tag": "physics", "why": "ok"})
+            return json.dumps(out)
+
+        cfg = self._cfg()
+        cfg.state = st_path
+        cfg.output = str(self.dir / "index.html")
+        orig_make_ai = pf.make_ai_runner
+        pf.make_ai_runner = lambda _cfg: rerank_cmd
+        try:
+            pf.rerank(cfg)
+        finally:
+            pf.make_ai_runner = orig_make_ai
+        self.assertTrue(any("Dampflok" in p and "CMOSセンサー" in p for p in seen_prompts))
+        after = pf.State.load(st_path)
+        by_id = {i["id"]: i for i in after.items}
+        self.assertEqual((by_id["f_de"]["title"], by_id["f_de"]["lang"]), ("How Big Boy 4014 works", "DE"))
+        self.assertEqual((by_id["f_ja"]["title"], by_id["f_ja"]["lang"], by_id["f_ja"]["score"]), ("3D stacked X-ray CMOS sensor", "JA", 3))
+        self.assertNotIn("lang", by_id["f_en"])
+
+        # Rendered HTML: [LANG] muted tag + Google Translate link for non-English (shown & removed), clean for English
+        html_out = Path(cfg.output).read_text(encoding="utf-8")
+        self.assertIn('<span class="dom"> (ingenieur.de)</span><span class="lang"> [DE]</span>', html_out)
+        self.assertIn("https://translate.google.com/translate?sl=auto&amp;tl=en&amp;hl=en&amp;u=https%3A%2F%2Fwww.ingenieur.de%2Fbig-boy%2F", html_out)
+        self.assertIn('>translate</a>', html_out)
+        self.assertIn('<span class="dom"> (riken.jp)</span><span class="lang"> [JA]</span>', html_out)
+        self.assertIn('"lang":"DE"', html_out)
+        self.assertIn('"lang":"JA"', html_out)
+        self.assertNotIn("translate.google.com/translate?sl=auto&amp;tl=en&amp;hl=en&amp;u=https%3A%2F%2Fwww.mpg.de", html_out)
+        self.assertEqual(pf.translate_url("javascript:alert(1)"), "")
+
+        # Defaults include the new verified international feeds
+        defaults_cfg = pf.Config.with_overrides("{}")
+        self.assertEqual(len(defaults_cfg.feeds), 48)
+        for name in ("ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
+            self.assertIn(name, defaults_cfg.feeds)
+
     def test_schedule_status_and_http_server(self):
         p = pf.period_ms(5.0)
         self.assertEqual(p, 17_280_000)

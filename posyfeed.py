@@ -73,7 +73,8 @@ CF_HEADERS = (
 )
 CF_REDIRECTS = "/index.html / 301\n"
 STOP_WORDS = frozenset({"the", "and", "for", "with", "that", "this", "from", "you", "your", "are", "how", "why", "what", "show", "ask", "about", "into", "have", "has", "was", "not", "but", "can", "its"})
-TZ_OFFSETS = {"EST": -300, "EDT": -240, "PST": -480, "PDT": -420, "GMT": 0, "UTC": 0, "Z": 0}
+TZ_OFFSETS = {"EST": -300, "EDT": -240, "PST": -480, "PDT": -420, "GMT": 0, "UTC": 0, "Z": 0, "CET": 60, "CEST": 120, "JST": 540}
+_LANG_ALIASES = {"JP": "JA", "CN": "ZH", "KR": "KO"}
 USAGE = (
     "posyfeed - filtered upbeat science & tech news\n\n"
     "USAGE:\n    python3 posyfeed.py [--config FILE] [--fresh] [COMMAND]\n\n"
@@ -569,10 +570,12 @@ def story_from_dict(j):
     return make_story(sid, title, _str(j.get("url")), _str(j.get("commentsUrl")), _str(j.get("source")), int(_num(j.get("posted"), 0)), _count(j, "points"), _count(j, "comments"), _str(j.get("summary")))
 
 
-def item_from_story(s, score, tag, why, ts, category=""):
-    return {
+def item_from_story(s, score, tag, why, ts, category="", lang="", title="", orig_title=""):
+    shown_title = _clean_text(title, TITLE_CHARS) if title else s["title"]
+    orig = _clean_text(orig_title, TITLE_CHARS) if orig_title and orig_title != shown_title else ""
+    item = {
         "id": s["id"],
-        "title": s["title"],
+        "title": shown_title,
         "url": s["url"],
         "commentsUrl": s["commentsUrl"],
         "source": s["source"],
@@ -587,12 +590,17 @@ def item_from_story(s, score, tag, why, ts, category=""):
         "group": "",
         "summary": s["summary"],
     }
+    if lang:
+        item["lang"] = lang
+    if orig:
+        item["origTitle"] = orig
+    return item
 
 
 def item_from_dict(j):
     if not isinstance(j, dict) or not _clean_text(j.get("id"), 128):
         return None
-    return {
+    item = {
         "id": _clean_text(j.get("id"), 128),
         "title": _clean_text(j.get("title"), TITLE_CHARS),
         "url": _str(j.get("url")).strip()[:MAX_URL_CHARS],
@@ -609,6 +617,12 @@ def item_from_dict(j):
         "group": _clean_text(j.get("group"), 128),
         "summary": _clean_text(j.get("summary"), SUMMARY_CHARS),
     }
+    if lang := lang_of(j.get("lang")):
+        item["lang"] = lang
+    if orig := _clean_text(j.get("origTitle"), TITLE_CHARS):
+        if orig != item["title"]:
+            item["origTitle"] = orig
+    return item
 
 
 class State:
@@ -663,7 +677,7 @@ def title_words(t):
 
 def dedupe(scraped, state):
     urls = {url_key(i["url"]) for i in state.items}
-    words = [title_words(i["title"]) for i in state.items]
+    words = [title_words(i["title"]) for i in state.items] + [title_words(i["origTitle"]) for i in state.items if i.get("origTitle")]
     fresh = []
     for s in scraped:
         if s["id"] in state.judged:
@@ -1036,11 +1050,24 @@ class _HttpOnlyRedirect(urllib.request.HTTPRedirectHandler):
 _HTTP_OPENER = urllib.request.build_opener(_HttpOnlyRedirect())
 
 
+def _decode_body(data, content_charset=""):
+    enc = (content_charset or "").strip()
+    if not enc and (m := re.search(rb'<\?xml[^>]+encoding=["\']([A-Za-z0-9._-]+)["\']', data[:256], re.IGNORECASE)):
+        enc = m[1].decode("ascii", errors="ignore")
+    if enc:
+        try:
+            return data.decode(enc, errors="replace")
+        except LookupError:
+            pass
+    return data.decode("utf-8", errors="replace")
+
+
 def http_get(url, timeout=30.0, max_bytes=MAX_HTTP_BYTES):
     if not safe_http(url):
         raise RuntimeError("invalid URL")
     try:
         with _HTTP_OPENER.open(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout) as r:
+            charset = r.headers.get_content_charset() or ""
             data = r.read(max_bytes + 1)
     except Exception as e:
         if isinstance(e, urllib.error.HTTPError):
@@ -1048,7 +1075,7 @@ def http_get(url, timeout=30.0, max_bytes=MAX_HTTP_BYTES):
         raise RuntimeError(str(e)[:200]) from e
     if len(data) > max_bytes:
         raise RuntimeError(f"response exceeded {max_bytes} bytes")
-    return data.decode("utf-8", errors="replace")
+    return _decode_body(data, charset)
 
 
 def parse_algolia_hn(text):
@@ -1240,6 +1267,24 @@ def category_of(answer):
     return c if c in CATEGORIES else ""
 
 
+def lang_of(answer):
+    c = _str(answer).strip().upper()
+    c = re.split(r"[-_]", c, maxsplit=1)[0]
+    c = _LANG_ALIASES.get(c, c)
+    return "" if (c == "EN" or not re.fullmatch(r"[A-Z]{2}", c)) else c
+
+
+def _strip_lang_prefix(title, lang):
+    codes = {lang} | {k for k, v in _LANG_ALIASES.items() if v == lang}
+    pat = "|".join(re.escape(c) for c in sorted(codes))
+    return re.sub(rf"^[\[\(]\s*(?:{pat})\s*[\]\)]\s*[-:–—]?\s*", "", title, flags=re.IGNORECASE).strip()
+
+
+def translate_url(url):
+    u = safe_http(url)
+    return f"https://translate.google.com/translate?sl=auto&tl=en&hl=en&u={urllib.parse.quote(u, safe='')}" if u else ""
+
+
 def build_prompt(stories, interests, avoid):
     bullets = lambda v: "\n".join(f"- {s}" for s in v)
     rows = [
@@ -1261,7 +1306,7 @@ def build_prompt(stories, interests, avoid):
         '- "negative": involves harm, crime, theft, hacking or attacks, danger, fear, anger, conflict, loss, complaints, rants, drama, politics, culture-war debates, layoffs, lawsuits, outages, scandals, surveillance, or doom of any kind, even when the story is technical or important.\n'
         '- "junk": low-effort or newcomer-level content, however popular it is: desktop customization and "rice" screenshots, "look at my setup / battlestation / build" flexes, spec or benchmark bragging, memes, image-only showcases with no technical substance, hype or marketing-style titles, clickbait and listicles, "first time trying X" posts. A real project that explains how it works, shows a clever technique, or is open source is NOT junk, and neither are space, nature, science and engineering marvels, whose whole point is to be looked at.\n'
         '- "neutral": everything else: routine patch or maintenance release notes, dry comparisons, questions, plain explainers, mundane business news, opinions.\n'
-        'When unsure, choose "neutral", or "negative" if there is any hint of harm or conflict, or "junk" if it is clearly a flex or hype. The reader sees only the headline text, so titles too vague to say what is special, or not in English, are "neutral". Biographical profiles, tributes, and "the person who..." headlines (such as "The Man/Woman Who...", "Meet the...", "The Unsung/Forgotten...") framed around a person or their life story instead of explaining the actual mechanism, method, or discovery are "negative" or "neutral". Some headlines come with a "summary", the site\'s own description: use it to tell what the story really is and how solid it is. A dramatic or playful headline is fine when the summary shows real substance; mark a headline down when its summary does not back it up. Two exceptions to the vague-title rule: (1) a terse title announcing a major new AI model, open-weight model release, or flagship tech/software launch (especially from an official domain like blog.google, anthropic.com, mistral.ai, openai.com, huggingface.co, or github.com), or a notable feature/series release (e.g. x.0, x.y, x.y.0, or a named series) of a foundational open-source project (codecs, kernels, compilers, languages, databases, browsers, media/3D/graphics/systems tools such as dav1d, FFmpeg, SQLite, PostgreSQL, Linux, Rust, Zig, Blender, Godot, QEMU, VLC) is "inspiring", NOT vague or routine — only bugfix/patch updates (e.g. v1.2.3, maintenance point releases, or routine web/JS package bumps) stay "neutral"; (2) a genuinely cool space, rocket launch, astronomy, or rare engineering/hardware photo or clip (even with a brief title like a launch on 35mm film or a crisp nebula shot) may be "inspiring", and MUST use "tag":"photo" so the renderer only shows it if it gets high upvotes (desk setups, ricing, memes, and ordinary snapshots stay "junk" or "neutral"). Never use the tag "photo" for a written article. Products and models you have not heard of are simply newer than you: never mark a story down for that. Only clearly uplifting headlines are "inspiring".\n\n'
+        'When unsure, choose "neutral", or "negative" if there is any hint of harm or conflict, or "junk" if it is clearly a flex or hype. The reader sees only the headline text, so titles too vague to say what is special are "neutral". Non-English headlines are welcome — judge them on the exact same bar as English ones; whenever a headline or its summary is not in English, include "lang":"<2-letter ISO 639-1 code, e.g. ja, de, zh>" and "title":"<concise natural English translation of the headline, faithful to the original, with no language tag prefix>". For English stories, omit "lang" and "title". Biographical profiles, tributes, and "the person who..." headlines (such as "The Man/Woman Who...", "Meet the...", "The Unsung/Forgotten...") framed around a person or their life story instead of explaining the actual mechanism, method, or discovery are "negative" or "neutral". Some headlines come with a "summary", the site\'s own description: use it to tell what the story really is and how solid it is. A dramatic or playful headline is fine when the summary shows real substance; mark a headline down when its summary does not back it up. Two exceptions to the vague-title rule: (1) a terse title announcing a major new AI model, open-weight model release, or flagship tech/software launch (especially from an official domain like blog.google, anthropic.com, mistral.ai, openai.com, huggingface.co, or github.com), or a notable feature/series release (e.g. x.0, x.y, x.y.0, or a named series) of a foundational open-source project (codecs, kernels, compilers, languages, databases, browsers, media/3D/graphics/systems tools such as dav1d, FFmpeg, SQLite, PostgreSQL, Linux, Rust, Zig, Blender, Godot, QEMU, VLC) is "inspiring", NOT vague or routine — only bugfix/patch updates (e.g. v1.2.3, maintenance point releases, or routine web/JS package bumps) stay "neutral"; (2) a genuinely cool space, rocket launch, astronomy, or rare engineering/hardware photo or clip (even with a brief title like a launch on 35mm film or a crisp nebula shot) may be "inspiring", and MUST use "tag":"photo" so the renderer only shows it if it gets high upvotes (desk setups, ricing, memes, and ordinary snapshots stay "junk" or "neutral"). Never use the tag "photo" for a written article. Products and models you have not heard of are simply newer than you: never mark a story down for that. Only clearly uplifting headlines are "inspiring".\n\n'
         'Science must be well researched. "inspiring" science is a real measurement, proof, observation, material, or working method, or a treatment that succeeded in a proper human trial. Psychology, social science, nutrition, wellness and "study finds X is linked to Y" stories are "junk", and so are early, small, animal-only or lab-only results sold as a cure or a revolution. HN and Reddit headlines have no summary: do not mark a specific, concrete finding in physics, math, chemistry, biology, or materials "neutral" just because the headline alone cannot show the full study — only hold back vague, hyped, or medical claims when their substance is unclear.\n\n'
         "Also sort every headline into one category by what the story is about, not by where it was posted:\n"
         '- "ai": AI models, machine learning, and tools or demos whose point is AI.\n'
@@ -1270,7 +1315,7 @@ def build_prompt(stories, interests, avoid):
         '- "tech": everything else: software, programming, computers, the web, games, products, computing history, hardware and chip news, industry, and big machines and how things are made: aircraft, cars, motorcycles, trains, ships, bridges, dams, factories.\n\n'
         f"Then give a score from 1 to 10: negative = 1; junk = 1; neutral = 2-4; inspiring = 6-10, higher the more inspiring or delightful it is and the closer it is to the reader's interests:\n{bullets(interests)}\n\n"
         f"Also treat all of this as negative:\n{bullets(avoid)}\n\n"
-        'Reply with ONLY a JSON array, one object per headline: {"i":<index>,"vibe":"inspiring|neutral|negative|junk","score":<integer 1-10>,"category":"tech|ai|science|making","tag":"<1-3 word topic, or \'photo\' for visual-only standouts>","why":"<one short sentence: what is inspiring about it, or why it is not>"}. No markdown, no other text.'
+        'Reply with ONLY a JSON array, one object per headline: {"i":<index>,"vibe":"inspiring|neutral|negative|junk","score":<integer 1-10>,"category":"tech|ai|science|making","tag":"<1-3 word topic, or \'photo\' for visual-only standouts>","why":"<one short sentence: what is inspiring about it, or why it is not>","lang":"<optional 2-letter ISO 639-1 code if non-English>","title":"<optional English translation if non-English>"}. No markdown, no other text.'
     )
     return system, f"Headlines:\n{headlines}"
 
@@ -1393,20 +1438,26 @@ def _judge(stories, prompt_fn, run, batch_size, item_of):
 
 
 def rank_items(stories, interests, avoid, run, batch_size, now):
-    return _judge(
-        stories,
-        lambda b: build_prompt(b, interests, avoid),
-        run,
-        batch_size,
-        lambda st, r: item_from_story(
+    def make(st, r):
+        if not isinstance(r, dict):
+            return item_from_story(st, gate(None, None), "", "", now, "")
+        lang = lang_of(r.get("lang"))
+        tr = _strip_lang_prefix(_clean_text(r.get("title"), TITLE_CHARS), lang) if lang else ""
+        title = tr or st["title"]
+        orig = st["title"] if tr and tr != st["title"] else ""
+        return item_from_story(
             st,
-            gate(_str(r.get("vibe")).strip().lower() or None if isinstance(r, dict) else None, _score_of(r)),
-            _clean_text(r.get("tag"), 30) if isinstance(r, dict) else "",
-            _clean_text(r.get("why"), 200) if isinstance(r, dict) else "",
+            gate(_str(r.get("vibe")).strip().lower() or None, _score_of(r)),
+            _clean_text(r.get("tag"), 30),
+            _clean_text(r.get("why"), 200),
             now,
-            category_of(_str(r.get("category"))[:20] if isinstance(r, dict) else ""),
-        ),
-    )
+            category_of(_str(r.get("category"))[:20]),
+            lang=lang,
+            title=title,
+            orig_title=orig,
+        )
+
+    return _judge(stories, lambda b: build_prompt(b, interests, avoid), run, batch_size, make)
 
 
 def rank_handmade(stories, run, batch_size, now):
@@ -1557,6 +1608,8 @@ def render(items, cfg):
         cat = "making" if cfg.is_handmade(i["source"]) else i["category"]
         if cat:
             row["category"] = cat
+        if lang := lang_of(i.get("lang")):
+            row["lang"] = lang
         if also:
             row["also"] = [{"id": a["id"], "source": a["source"], "url": a["commentsUrl"] if (a["commentsUrl"] and (a["source"] == "hn" or a["source"].startswith("r/"))) else a["url"]} for a in also]
         return row
@@ -1573,6 +1626,8 @@ def render(items, cfg):
         why = i["why"].strip()
         row = {k: i[k] for k in ("id", "title", "commentsUrl", "source", "score", "ts", "posted", "points")}
         row["url"] = open_url(i["url"], i["commentsUrl"])
+        if lang := lang_of(i.get("lang")):
+            row["lang"] = lang
         row["why"] = f"{why} ({held})" if (why and held) else (held or why)
         return row
 
@@ -1626,6 +1681,8 @@ def render(items, cfg):
         title_el = f'<a class="t" href="{html.escape(u, quote=True)}" target="_blank" rel="noopener noreferrer">{t}</a>' if u else f'<span class="t">{t}</span>'
         dom = display_dom(row["url"])
         dom_el = f'<span class="dom"> ({html.escape(dom, quote=True)})</span>' if dom else ""
+        lang = lang_of(row.get("lang"))
+        lang_el = f'<span class="lang"> [{lang}]</span>' if lang else ""
         when = row["posted"] if row["posted"] > 0 else row["ts"]
         date_s = fmt_utc(when)
         meta = [html.escape(src_name(row["source"]), quote=True)]
@@ -1634,6 +1691,8 @@ def render(items, cfg):
         meta_html = " | ".join(meta)
         if cu := safe_http(row["commentsUrl"]):
             meta_html += f' | <a href="{html.escape(cu, quote=True)}" target="_blank" rel="noopener noreferrer" aria-label="{html.escape("Comments on " + row["title"], quote=True)}">comments</a>'
+        if lang and (tu := translate_url(u)):
+            meta_html += f' | <a href="{html.escape(tu, quote=True)}" target="_blank" rel="noopener noreferrer" aria-label="{html.escape("Translate " + row["title"], quote=True)}">translate</a>'
         also_links = [(src_name(a["source"]), safe_http(a["url"])) for a in row.get("also", []) if safe_http(a["url"])]
         if also_links:
             meta_html += " | also on " + ", ".join(
@@ -1648,7 +1707,7 @@ def render(items, cfg):
                 attrs += f' data-cat="{html.escape(cat, quote=True)}"'
             if row["points"] >= 0:
                 attrs += f' data-points="{row["points"]}"'
-        return f'<div class="item"{attrs}><div class="rank"><span>{idx}.</span></div><div class="main"><div class="line">{title_el}{dom_el}</div><div class="meta">{meta_html}</div>{why_el}</div></div>'
+        return f'<div class="item"{attrs}><div class="rank"><span>{idx}.</span></div><div class="main"><div class="line">{title_el}{dom_el}{lang_el}</div><div class="meta">{meta_html}</div>{why_el}</div></div>'
 
     def chunked_html(rows_list, prefix, empty_msg, include_id=True, show_why=False, step=50):
         if not rows_list:
@@ -2002,7 +2061,7 @@ def rerank(cfg):
     now = now_ms()
     newest = max((story_time(i) for i in state.items), default=0)
     to_rank = [
-        make_story(i["id"], i["title"], i["url"], i["commentsUrl"], i["source"], i["posted"], i["points"], i["comments"], i["summary"])
+        make_story(i["id"], i.get("origTitle") or i["title"], i["url"], i["commentsUrl"], i["source"], i["posted"], i["points"], i["comments"], i["summary"])
         for i in state.items
         if may_show(i, newest, cfg) and (cfg.has_traction(i["source"], i["points"], i["comments"]) or (cfg.is_low_hn(i["source"], i["points"], i["comments"]) and i["score"] >= cfg.min_score_for(i["source"], i["points"], i["comments"])))
     ]
@@ -2017,6 +2076,15 @@ def rerank(cfg):
         added += item["score"] < bar <= j["score"]
         removed += item["score"] >= bar > j["score"]
         item["score"], item["tag"], item["category"], item["why"] = j["score"], j["tag"], j["category"], j["why"]
+        item["title"] = j["title"]
+        if j.get("lang"):
+            item["lang"] = j["lang"]
+        else:
+            item.pop("lang", None)
+        if j.get("origTitle"):
+            item["origTitle"] = j["origTitle"]
+        else:
+            item.pop("origTitle", None)
     log(f"{added} stories now pass, {removed} no longer do, {len(to_rank) - len(judged)} could not be re-judged")
     find_duplicates(state.items, cfg, False, run_ai)
     _finish(cfg, state)

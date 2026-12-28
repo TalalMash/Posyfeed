@@ -21,6 +21,8 @@ Live site: [posyfeed.com](https://posyfeed.com)
   with `also on` links.
 - **Low-point HN discovery**: sweeps recent un-upvoted HN stories with a stricter score bar (`hn.lowMinScore`) so strong
   niche posts that miss the front page still surface.
+- **Multilingual feeds**: translates non-English headlines (Japanese, German, Chinese, etc.) during ranking, marks them
+  with a muted `[LANG]` tag next to the domain, and adds a Google Translate link in the metadata line.
 - **Single-file Python (stdlib only)**: zero pip dependencies, built-in scheduler and HTTP server, optional Cloudflare
   Workers publishing.
 
@@ -68,7 +70,7 @@ merge, arrays replace).
 | `photoMinPoints` | `3000` | Upvote bar for `tag: "photo"` posts on HN/Reddit (`0` disables) |
 | `hn` | 4 pages, `15` pts / `20` comments, `lowMinScore: 8` | HN lists, traction thresholds, and stricter score bar for un-upvoted stories (`0` disables) |
 | `reddit` | 30 subs, score `7`, `200` pts / `80` comments | Subreddits, per-sub overrides, and `handmade` craft subs (routed to `making`) |
-| `feeds.sites` | 31 feeds | `{ "Name": "url" }` RSS/Atom/HF Daily Papers feeds (`""` disables a default) |
+| `feeds.sites` | 48 feeds | `{ "Name": "url" }` RSS/Atom/HF Daily Papers feeds (`""` disables a default) |
 | `schedule.runsPerDay` / `jitterMinutes` | `5` / `10` | Evenly spaced crawl slots per 24h + random `0..=N` min jitter |
 | `cache.file` / `cache.minutes` | `"crawl-cache.json"` / `60` | Crawl cache path and TTL (`0` disables) |
 | `state` / `output` | `"items.json"` / `"public/index.html"` | State and rendered HTML paths |
