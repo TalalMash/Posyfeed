@@ -396,10 +396,15 @@ class PosyfeedTests(unittest.TestCase):
             self.assertEqual(st.last_run["errors"], 0)
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/robots.txt") as r:
                 self.assertIn(b"Allow: /", r.read())
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.svg") as r:
-                self.assertIn(b"<svg", r.read())
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.ico") as r:
+                self.assertEqual(r.headers.get("Content-Type"), "image/x-icon")
+                self.assertTrue(r.read().startswith(b"\x00\x00\x01\x00"))
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.png") as r:
                 self.assertTrue(r.read().startswith(b"\x89PNG"))
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.svg")
+            self.assertEqual(ctx.exception.code, 404)
+            ctx.exception.close()
             code, hdrs, _ = pf.handle_http_request("GET", "/index.html?a=1", {}, b"x")
             self.assertEqual((code, hdrs.get("Location")), (301, "/?a=1"))
             with self.assertRaises(urllib.error.HTTPError) as ctx:

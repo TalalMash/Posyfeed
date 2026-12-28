@@ -12,7 +12,7 @@
   <meta property="og:title" content="Posyfeed — A calmer feed for science, tech, and maker projects">
   <meta property="og:description" content="A calmer feed for science, tech, AI, and maker projects — filtered from Hacker News, Reddit, and engineering feeds without doom, politics, or noise.">
   <meta name="twitter:card" content="summary">%%HEAD%%
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
   <link rel="apple-touch-icon" href="/favicon.png">
   <style>
@@ -101,6 +101,9 @@
     #font-reset.custom { color: #fff; text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; text-underline-offset: 0.2em; }
     .font-ctrl button:disabled { cursor: default; opacity: 0.45; }
     .tagline { margin-top: 0.45rem; font-size: var(--meta); color: var(--head-sub); }
+    .neg header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand nav" "tag font"; column-gap: 0.9rem; align-items: start; }
+    .neg .top, .neg .bar { display: contents; }
+    .neg .font-ctrl { grid-area: font; justify-self: end; align-self: end; margin: 0.15rem 0 -0.3rem; }
 
     main { padding: 0.5rem 0 0.3rem; }
     .item { display: flex; align-items: flex-start; padding: 0.2rem 0.6rem 0.2rem 0; margin-bottom: 0.15rem; }
@@ -229,6 +232,9 @@
       #font-inc { padding-right: 0.6rem; }
       .top { column-gap: 0.5rem; grid-template-areas: "brand nav" "tag tag" "note note"; }
       #note, #resets { margin-top: 0.3rem; }
+      .neg header { column-gap: 0.5rem; }
+      .neg .font-ctrl { margin: -0.05rem -0.6rem -0.5rem 0; }
+      .neg .font-ctrl button { padding-top: 0.5rem; padding-bottom: 0.5rem; }
     }
 
     @media (max-width: 385px) { .by { display: none; } }
