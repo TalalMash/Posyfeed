@@ -39,8 +39,26 @@ MAX_GROUP = 8
 ATTEMPTS = 3
 PUBLISH_RETRY_S = 300
 _UNSAFE_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u00ad\u061c\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e007f]")
+def _script_hashes(html_text):
+    hashes = []
+    for m in re.finditer(r"<script(?:\s+([^>]*))?>(.*?)</script>", html_text, re.I | re.S):
+        attrs = m.group(1) or ""
+        if re.search(r"""\btype\s*=\s*["']?application/json\b""", attrs, re.I):
+            continue
+        body = m.group(2).replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
+        hashes.append(f"'sha256-{base64.b64encode(hashlib.sha256(body).digest()).decode('ascii')}'")
+    return hashes
+
+
 PAGE_CACHE = "public, max-age=300, stale-while-revalidate=3600"
-CSP_PAGE = "default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+CSP_PAGE = (
+    "default-src 'none'; "
+    f"script-src {' '.join(_script_hashes((APP_DIR / 'template.html').read_text(encoding='utf-8')))} https://static.cloudflareinsights.com; "
+    "style-src 'unsafe-inline'; img-src 'self' data:; "
+    "connect-src 'self' https://cloudflareinsights.com; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
+    "require-trusted-types-for 'script'"
+)
 CSP_STATUS = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 ROBOTS_TXT = b"User-agent: *\nAllow: /\n"
 FAVICON_ICO = zlib.decompress(base64.b64decode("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"))
@@ -52,6 +70,7 @@ CF_HEADERS = (
     "/\n"
     f"  Cache-Control: {PAGE_CACHE}\n"
     f"  Content-Security-Policy: {CSP_PAGE}\n"
+    "  Cross-Origin-Opener-Policy: same-origin\n"
     "  Referrer-Policy: no-referrer\n"
     "  X-Content-Type-Options: nosniff\n"
     "  X-Robots-Tag: noimageindex\n"
@@ -1806,21 +1825,21 @@ def render(items, cfg):
         canon = html.escape(f"{su}/", quote=True)
         head_extra = f'\n  <link rel="canonical" href="{canon}">\n  <meta property="og:url" content="{canon}">'
 
-    hl = str(int(cfg.half_life_days)) if cfg.half_life_days.is_integer() else str(cfg.half_life_days)
-    page = (
-        (APP_DIR / "template.html").read_text(encoding="utf-8")
-        .replace("%%HEAD%%", head_extra)
-        .replace("%%CATS_ATTR%%", cats_attr)
-        .replace("%%CATS%%", cats_html)
-        .replace("%%INITIAL%%", chunked_html(mixed_rows, "more", "No stories yet."))
-        .replace("%%INITIAL_REMOVED%%", chunked_html(removed_rows[:200], "rmore", "Nothing removed this week.", include_id=False, show_why=True))
-        .replace("%%FOOTER%%", footer_html)
-        .replace("%%UPDATED%%", updated)
-        .replace("%%HALFLIFE%%", hl)
+    hl = int(cfg.half_life_days) if cfg.half_life_days.is_integer() else cfg.half_life_days
+    subs = {
+        "%%HEAD%%": head_extra,
+        "%%CATS_ATTR%%": cats_attr,
+        "%%CATS%%": cats_html,
+        "%%INITIAL%%": chunked_html(mixed_rows, "more", "No stories yet."),
+        "%%INITIAL_REMOVED%%": chunked_html(removed_rows[:200], "rmore", "Nothing removed this week.", include_id=False, show_why=True),
+        "%%FOOTER%%": footer_html,
+        "%%DATA%%": html_safe_json({"items": page_rows, "removed": removed_rows, "updated": updated, "halfLife": hl}),
+    }
+    return re.sub(
+        r"%%(?:HEAD|CATS_ATTR|CATS|INITIAL|INITIAL_REMOVED|FOOTER|DATA)%%",
+        lambda m: subs[m.group(0)],
+        (APP_DIR / "template.html").read_text(encoding="utf-8"),
     )
-    before, rest = page.split("%%ITEMS%%", 1)
-    between, after = rest.split("%%REMOVED%%", 1)
-    return f"{before}{html_safe_json(page_rows)}{between}{html_safe_json(removed_rows)}{after}"
 
 
 def find_duplicates(items, cfg, recheck, run):
@@ -1919,7 +1938,7 @@ def handle_http_request(method, target, headers, page):
     tags = [t.strip().removeprefix("W/") for t in inm.split(",") if t.strip()]
     if tag in tags or "*" in tags:
         return 304, {"ETag": tag, "Cache-Control": PAGE_CACHE}, b""
-    return 200, {**base, "Content-Type": "text/html; charset=utf-8", "ETag": tag, "Cache-Control": PAGE_CACHE, "Content-Security-Policy": CSP_PAGE, "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noimageindex"}, b"" if head else page
+    return 200, {**base, "Content-Type": "text/html; charset=utf-8", "ETag": tag, "Cache-Control": PAGE_CACHE, "Content-Security-Policy": CSP_PAGE, "Cross-Origin-Opener-Policy": "same-origin", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noimageindex"}, b"" if head else page
 
 
 def serve_start(addr, page_path):

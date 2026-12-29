@@ -352,7 +352,7 @@ class PosyfeedTests(unittest.TestCase):
             self._item("low_hold", "Decent 1pt post", 7, source="hn", category="tech", points=2, comments=0),
         ]
         html_out = pf.render(items, cfg)
-        self.assertEqual(html_out.count("</script>"), 2)
+        self.assertEqual(html_out.count("</script>"), 3)
         self.assertEqual(html_out.count("</noscript>"), 2)
         self.assertIn("\\u003c/script\\u003e", html_out)
         self.assertIn("&lt;/noscript&gt;&lt;/script&gt;&lt;script&gt;x=1&lt;/script&gt;", html_out)
@@ -364,9 +364,20 @@ class PosyfeedTests(unittest.TestCase):
         self.assertIn('<a data-cat="all" href="/" aria-current="page">all</a>', html_out)
         self.assertIn('data-cat="tech"', html_out)
         self.assertIn('removed (1)</a> | <a href="https://github.com/TalalMash/Posyfeed"', html_out)
-        for token in ("%%HEAD%%", "%%CATS_ATTR%%", "%%CATS%%", "%%INITIAL%%", "%%INITIAL_REMOVED%%", "%%FOOTER%%"):
+        for token in ("%%HEAD%%", "%%CATS_ATTR%%", "%%CATS%%", "%%INITIAL%%", "%%INITIAL_REMOVED%%", "%%FOOTER%%", "%%DATA%%"):
             self.assertNotIn(token, html_out)
-        shown, removed = html_out.split("const REMOVED = ", 1)
+        script_hashes = pf._script_hashes(html_out)
+        self.assertEqual(len(script_hashes), 2)
+        self.assertNotIn("script-src 'unsafe-inline'", pf.CSP_PAGE)
+        self.assertIn("require-trusted-types-for 'script'", pf.CSP_PAGE)
+        for sh in script_hashes:
+            self.assertIn(sh, pf.CSP_PAGE)
+            self.assertIn(sh, pf.CF_HEADERS)
+        data = json.loads(html_out.split('<script type="application/json" id="data">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual(data["halfLife"], 14)
+        self.assertTrue(data["updated"])
+        shown = json.dumps(data["items"], separators=(",", ":"))
+        removed = json.dumps(data["removed"], separators=(",", ":"))
         self.assertIn('"m"', shown)
         self.assertIn('"category":"making"', shown)
         self.assertNotIn('"badcat"', html_out)
@@ -403,7 +414,8 @@ class PosyfeedTests(unittest.TestCase):
         self.assertIn("also on ", dup_main)
         self.assertEqual(dup_main.count(">Hackaday</a>"), 1)
         self.assertNotIn(">HN</a>", dup_main)
-        dup_json = dup_page.split("const ITEMS = ", 1)[1].split(";\n", 1)[0]
+        dup_data = json.loads(dup_page.split('<script type="application/json" id="data">', 1)[1].split("</script>", 1)[0])
+        dup_json = json.dumps(dup_data["items"])
         for iid in ("hn_1", "hn_2", "p_1", "p_2"):
             self.assertIn(f'"{iid}"', dup_json)
 
@@ -575,8 +587,10 @@ class PosyfeedTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 404)
             ctx.exception.close()
             code, hdrs, _ = pf.handle_http_request("GET", "/", {}, b"x")
-            self.assertEqual((code, hdrs.get("X-Robots-Tag")), (200, "noimageindex"))
+            self.assertEqual((code, hdrs.get("X-Robots-Tag"), hdrs.get("Cross-Origin-Opener-Policy")), (200, "noimageindex", "same-origin"))
             self.assertIn("X-Robots-Tag: noimageindex", pf.CF_HEADERS)
+            self.assertIn("Cross-Origin-Opener-Policy: same-origin", pf.CF_HEADERS)
+            self.assertIn("require-trusted-types-for 'script'", pf.CF_HEADERS)
             code, hdrs, _ = pf.handle_http_request("GET", "/index.html?a=1", {}, b"x")
             self.assertEqual((code, hdrs.get("Location")), (301, "/?a=1"))
             with self.assertRaises(urllib.error.HTTPError) as ctx:
