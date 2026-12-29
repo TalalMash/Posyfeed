@@ -54,6 +54,7 @@ CF_HEADERS = (
     f"  Content-Security-Policy: {CSP_PAGE}\n"
     "  Referrer-Policy: no-referrer\n"
     "  X-Content-Type-Options: nosniff\n"
+    "  X-Robots-Tag: noimageindex\n"
     "\n"
     "/robots.txt\n"
     "  Cache-Control: public, max-age=86400\n"
@@ -1855,7 +1856,7 @@ def handle_http_request(method, target, headers, page):
     tags = [t.strip().removeprefix("W/") for t in inm.split(",") if t.strip()]
     if tag in tags or "*" in tags:
         return 304, {"ETag": tag, "Cache-Control": PAGE_CACHE}, b""
-    return 200, {**base, "Content-Type": "text/html; charset=utf-8", "ETag": tag, "Cache-Control": PAGE_CACHE, "Content-Security-Policy": CSP_PAGE, "Referrer-Policy": "no-referrer"}, b"" if head else page
+    return 200, {**base, "Content-Type": "text/html; charset=utf-8", "ETag": tag, "Cache-Control": PAGE_CACHE, "Content-Security-Policy": CSP_PAGE, "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noimageindex"}, b"" if head else page
 
 
 def serve_start(addr, page_path):

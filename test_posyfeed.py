@@ -336,6 +336,7 @@ class PosyfeedTests(unittest.TestCase):
         self.assertEqual(html_out.count("</script>"), 1)
         self.assertIn("\\u003c/script\\u003e", html_out)
         self.assertIn("&lt;/script&gt;&lt;script&gt;x=1&lt;/script&gt;", html_out)
+        self.assertIn('<meta name="robots" content="noimageindex">', html_out)
         self.assertIn('<link rel="canonical" href="https://posyfeed.com/">', html_out)
         self.assertIn('<meta property="og:url" content="https://posyfeed.com/">', html_out)
         self.assertIn('<main id="list"><div class="item"', html_out)
@@ -519,6 +520,9 @@ class PosyfeedTests(unittest.TestCase):
                 urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.svg")
             self.assertEqual(ctx.exception.code, 404)
             ctx.exception.close()
+            code, hdrs, _ = pf.handle_http_request("GET", "/", {}, b"x")
+            self.assertEqual((code, hdrs.get("X-Robots-Tag")), (200, "noimageindex"))
+            self.assertIn("X-Robots-Tag: noimageindex", pf.CF_HEADERS)
             code, hdrs, _ = pf.handle_http_request("GET", "/index.html?a=1", {}, b"x")
             self.assertEqual((code, hdrs.get("Location")), (301, "/?a=1"))
             with self.assertRaises(urllib.error.HTTPError) as ctx:
