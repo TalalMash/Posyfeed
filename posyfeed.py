@@ -757,6 +757,49 @@ def _tag_text(body, tag):
     return found[0][1].strip() if found else ""
 
 
+def parse_hn_html(text, source):
+    out = []
+    for m in re.finditer(r"<tr\b([^>]*\bathing\b[^>]*)>(.*?)</tr>\s*<tr\b[^>]*>(.*?)</tr>", text, re.DOTALL | re.IGNORECASE):
+        attrs, row, sub = m[1], m[2], m[3]
+        cls = (_attr(attrs, "class") or "").split()
+        oid = (_attr(attrs, "id") or "").strip()
+        if "athing" not in cls or not oid.isdigit():
+            continue
+        tm = re.search(r'<span\b[^>]*\bclass=["\']titleline["\'][^>]*>\s*<a\b([^>]*)>(.*?)</a>', row, re.DOTALL | re.IGNORECASE)
+        if not tm:
+            continue
+        title = _clean_text(html.unescape(re.sub(r"<[^>]*>", " ", tm[2])), TITLE_CHARS)
+        if not title:
+            continue
+        c_url = f"https://news.ycombinator.com/item?id={oid}"
+        href = html.unescape(_attr(tm[1], "href") or "").strip()
+        url = (safe_http(urllib.parse.urljoin("https://news.ycombinator.com/", href)) if href else "") or c_url
+        posted = 0
+        if am := re.search(r"<span\b([^>]*\bage\b[^>]*)>", sub, re.IGNORECASE):
+            if "age" in (_attr(am[1], "class") or "").split() and (age_t := _attr(am[1], "title")):
+                parts = age_t.strip().split()
+                if len(parts) > 1 and parts[1].isdigit():
+                    posted = int(parts[1]) * 1000
+                elif parts and (d := parse_date(parts[0])) is not None:
+                    posted = d
+        sm = re.search(r'<span\b[^>]*\bclass=["\']score["\'][^>]*>([\d,]+)\s+points?</span>', sub, re.IGNORECASE)
+        points = int(sm[1].replace(",", "")) if sm else -1
+        comments = -1
+        if sm:
+            c_links = [html.unescape(re.sub(r"<[^>]*>", "", body)).strip() for _, body in _elements(sub, "a")]
+            c_links = [x for x in c_links if re.search(r"comment|discuss", x, re.IGNORECASE)]
+            if c_links:
+                last = c_links[-1]
+                if "discuss" in last.lower():
+                    comments = 0
+                elif cm := re.search(r"(\d[\d,]*)", last):
+                    comments = int(cm[1].replace(",", ""))
+            else:
+                comments = 0
+        out.append(make_story(f"hn_{oid}", title, url, c_url, source, posted, points, comments))
+    return out
+
+
 def parse_feed(text, source):
     if text.lstrip().startswith("["):
         try:
@@ -781,6 +824,8 @@ def parse_feed(text, source):
             summary = next((c for c in (p.get("ai_summary"), it.get("summary"), p.get("summary")) if isinstance(c, str) and c.strip()), "")
             out.append(make_story(f"feed_{fingerprint(url.encode())}", title, url, "", source, posted, _count(p, "upvotes"), _count(it, "numComments"), summary))
         return out
+    if re.search(r"<tr\b[^>]*\bathing\b", text, re.IGNORECASE):
+        return parse_hn_html(text, source)
     xml = re.sub(r"<!\[CDATA\[(.*?)\]\]>", lambda m: m[1].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), text, flags=re.DOTALL)
     out = []
     for tag in ("item", "entry"):
@@ -1614,7 +1659,7 @@ def render(items, cfg):
         if lang := lang_of(i.get("lang")):
             row["lang"] = lang
         if also:
-            row["also"] = [{"id": a["id"], "source": a["source"], "url": a["commentsUrl"] if (a["commentsUrl"] and (a["source"] == "hn" or a["source"].startswith("r/"))) else a["url"]} for a in also]
+            row["also"] = [{"id": a["id"], "source": a["source"], "url": a["commentsUrl"] if (a["commentsUrl"] and (a["source"] == "hn" or a["id"].startswith("hn_") or a["source"].startswith("r/"))) else a["url"]} for a in also]
         return row
 
     def removed_row(i):
@@ -2107,17 +2152,25 @@ def run_once(cfg, slot):
     if total == 0:
         raise RuntimeError("nothing could be scraped (offline, or blocked?); the page is unchanged")
     state = State.load(cfg.state)
-    latest = {s["id"]: s for s in scraped}
+    latest = {}
+    feed_by_id = {}
     hn_by_url = {}
     for s in scraped:
+        prev = latest.get(s["id"])
+        if prev is None or (s["points"], s["comments"]) > (prev["points"], prev["comments"]):
+            latest[s["id"]] = s
+        if cfg.is_feed(s["source"]):
+            feed_by_id[s["id"]] = s["source"]
         if s["source"] == "hn":
             uk = url_key(s["url"])
-            prev = hn_by_url.get(uk)
-            if prev is None or (s["points"], s["comments"]) > (prev["points"], prev["comments"]):
+            prev_u = hn_by_url.get(uk)
+            if prev_u is None or (s["points"], s["comments"]) > (prev_u["points"], prev_u["comments"]):
                 hn_by_url[uk] = s
     refreshed = 0
     for item in state.items:
         item["url"] = open_url(item["url"], item["commentsUrl"])
+        if cfg.is_low_hn(item["source"], item["points"], item["comments"]) and (promoted := feed_by_id.get(item["id"])):
+            item["source"] = promoted
         s = latest.get(item["id"])
         if s is None and cfg.is_low_hn(item["source"], item["points"], item["comments"]):
             cand = hn_by_url.get(url_key(item["url"]))

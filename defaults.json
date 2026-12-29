@@ -126,6 +126,7 @@
   },
   "feeds": {
     "sites": {
+      "HN Pool": "https://news.ycombinator.com/pool",
       "Hackaday": "https://hackaday.com/blog/feed/",
       "Quanta": "https://www.quantamagazine.org/feed/",
       "Raspberry Pi": "https://www.raspberrypi.com/news/feed/",

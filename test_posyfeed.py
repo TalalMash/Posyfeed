@@ -193,6 +193,19 @@ class PosyfeedTests(unittest.TestCase):
         alg = json.dumps({"hits": [{"objectID": "50901", "title": "T", "url": None, "created_at_i": 1797400000, "points": None, "num_comments": 42}]})
         ao = pf.parse_algolia_hn(alg)
         self.assertEqual((ao[0]["id"], ao[0]["url"], ao[0]["points"], ao[0]["comments"]), ("hn_50901", "https://news.ycombinator.com/item?id=50901", -1, 42))
+        hn_html = (
+            '<table><tr class="athing submission" id="51088569">'
+            '<td class="title"><span class="titleline"><a href="https://example.com/a">Pool &amp; Craft</a></span></td></tr>'
+            '<tr><td class="subtext"><span class="score">28 points</span> <span class="age" title="2026-12-22T12:00:00">1h ago</span> | <a href="item?id=51088569">1&nbsp;comment</a></td></tr>'
+            '<tr class="spacer"></tr>'
+            '<tr id="51087680" class="athing submission">'
+            '<td class="title"><span class="titleline"><a href="item?id=51087680">Self Post</a></span></td></tr>'
+            '<tr><td class="subtext"><span class="score">3 points</span> <span class="age" title="2026-12-22T12:00:00 1797940800">2h ago</span> | <a href="item?id=51087680">discuss</a></td></tr></table>'
+        )
+        po = pf.parse_feed(hn_html, "HN Pool")
+        self.assertEqual(len(po), 2)
+        self.assertEqual((po[0]["id"], po[0]["title"], po[0]["url"], po[0]["commentsUrl"], po[0]["source"], po[0]["posted"], po[0]["points"], po[0]["comments"]), ("hn_51088569", "Pool & Craft", "https://example.com/a", "https://news.ycombinator.com/item?id=51088569", "HN Pool", 1_797_940_800_000, 28, 1))
+        self.assertEqual((po[1]["id"], po[1]["url"], po[1]["posted"], po[1]["points"], po[1]["comments"]), ("hn_51087680", "https://news.ycombinator.com/item?id=51087680", 1_797_940_800_000, 3, 0))
 
     def test_open_url_and_websocket_frames(self):
         post = "https://www.reddit.com/r/LocalLLaMA/comments/1abc/x/"
@@ -469,10 +482,10 @@ class PosyfeedTests(unittest.TestCase):
         self.assertNotIn("translate.google.com/translate?sl=auto&amp;tl=en&amp;hl=en&amp;u=https%3A%2F%2Fwww.mpg.de", html_out)
         self.assertEqual(pf.translate_url("javascript:alert(1)"), "")
 
-        # Defaults include the new verified international feeds
+        # Defaults include HN Pool and the verified international feeds
         defaults_cfg = pf.Config.with_overrides("{}")
-        self.assertEqual(len(defaults_cfg.feeds), 48)
-        for name in ("ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
+        self.assertEqual(len(defaults_cfg.feeds), 49)
+        for name in ("HN Pool", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
             self.assertIn(name, defaults_cfg.feeds)
 
     def test_schedule_status_and_http_server(self):
