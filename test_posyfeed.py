@@ -234,8 +234,13 @@ class PosyfeedTests(unittest.TestCase):
         ranked = pf.rank_all(stories, cfg, run, 5)
         self.assertEqual([(i["title"], i["score"], i["category"]) for i in ranked], [("Rust 2", 9, "tech"), ("Clock", 8, "making")])
         items = [self._item("hn_0", "Starship caught", 9, group="hn_0"), self._item("hn_1", "SpaceX catches booster", 8)]
-        pf.find_duplicates(items, self._cfg(), False, lambda _: "[[1,0]]")
+        pf.find_duplicates(items, self._cfg(), False, lambda _: '[[1,0,"Starship catch"]]')
         self.assertEqual([i["group"] for i in items], ["hn_0", "hn_0"])
+        # recheck=True unmerges stale groups after a clean AI response, and preserves groups on AI failure
+        pf.find_duplicates(items, self._cfg(), True, lambda _: (_ for _ in ()).throw(RuntimeError("boom")))
+        self.assertEqual([i["group"] for i in items], ["hn_0", "hn_0"])
+        pf.find_duplicates(items, self._cfg(), True, lambda _: "[]")
+        self.assertEqual([i["group"] for i in items], ["hn_0", "hn_1"])
 
     def test_prompt_injection_and_input_hardening(self):
         # Text sanitization: control chars, BiDi overrides, ZWSP, Unicode Tags, length cap; keeps emoji ZWJ
@@ -385,6 +390,22 @@ class PosyfeedTests(unittest.TestCase):
         single_html = pf.render(mix_items[:2], cfg).split('<main id="list">', 1)[1].split("</main>", 1)[0]
         self.assertEqual(re.findall(r'data-cat="([^"]+)"', single_html), ["tech", "tech"])
 
+        # Same-source and duplicate-source 'also' links are omitted from display while keeping all IDs for seen tracking
+        dup_items = [
+            self._item("hn_1", "Ruby 4.1 released", 9, source="hn", category="tech", group="g1", commentsUrl="https://news.ycombinator.com/item?id=1"),
+            self._item("hn_2", "What's new in Ruby 4.1", 8, source="hn", category="tech", group="g1", commentsUrl="https://news.ycombinator.com/item?id=2"),
+            self._item("p_1", "Ruby 4.1 coverage", 7, source="Hackaday", category="tech", group="g1", url="https://hackaday.com/1"),
+            self._item("p_2", "Ruby 4.1 follow-up", 6, source="Hackaday", category="tech", group="g1", url="https://hackaday.com/2"),
+        ]
+        dup_page = pf.render(dup_items, cfg)
+        dup_main = dup_page.split('<main id="list">', 1)[1].split("</main>", 1)[0]
+        self.assertIn("also on ", dup_main)
+        self.assertEqual(dup_main.count(">Hackaday</a>"), 1)
+        self.assertNotIn(">HN</a>", dup_main)
+        dup_json = dup_page.split("const ITEMS = ", 1)[1].split(";\n", 1)[0]
+        for iid in ("hn_1", "hn_2", "p_1", "p_2"):
+            self.assertIn(f'"{iid}"', dup_json)
+
     def test_multilingual_translation_rerank_and_render(self):
         # Language code normalization and injection rejection
         for raw, want in (
@@ -457,7 +478,7 @@ class PosyfeedTests(unittest.TestCase):
 
         def rerank_cmd(prompt):
             seen_prompts.append(prompt)
-            if "very same news" in prompt:
+            if "VERY SAME" in prompt:
                 return "[]"
             arr = json.loads(prompt.split("Headlines:\n", 1)[1])
             out = []

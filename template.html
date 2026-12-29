@@ -548,7 +548,14 @@
         meta.appendChild(document.createTextNode(' | '));
         meta.appendChild(link('', 'translate', tr, 'Translate ' + item.title));
       }
-      const also = (item.also || []).filter(a => safeUrl(a.url));
+      const seenSrc = new Set([sourceName(item.source)]);
+      const also = [];
+      for (const a of (item.also || [])) {
+        const sn = sourceName(a.source);
+        if (!safeUrl(a.url) || seenSrc.has(sn)) continue;
+        seenSrc.add(sn);
+        also.push(a);
+      }
       also.forEach((a, i) => {
         meta.appendChild(document.createTextNode(i ? ', ' : ' | also on '));
         meta.appendChild(link('', sourceName(a.source), safeUrl(a.url), 'Also on ' + sourceName(a.source) + ': ' + item.title));
