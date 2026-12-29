@@ -390,7 +390,7 @@
       catRow.appendChild(a);
     }
 
-    const MIX = { window: 8, factor: 0.88 };
+    const MIX = { window: 8, factor: 0.88, topStep: 0.25 };
     function mixCategories(sorted) {
       const queues = new Map();
       for (const item of sorted) {
@@ -400,14 +400,23 @@
       }
       const at = new Map([...queues.keys()].map(c => [c, 0]));
       const out = [];
+      const top = sortMode === 'top';
       while (out.length < sorted.length) {
         const recent = out.slice(-MIX.window);
-        let best = null, bestScore = -1;
+        const prev = out.length ? (out[out.length - 1].category || '') : null;
+        let hasOther = false;
         for (const [c, q] of queues) {
-          if (at.get(c) >= q.length) continue;
+          if (at.get(c) < q.length && c !== prev) { hasOther = true; break; }
+        }
+        let best = null, bestScore = -Infinity, bestItem = null;
+        for (const [c, q] of queues) {
+          if (at.get(c) >= q.length || (hasOther && c === prev)) continue;
+          const item = q[at.get(c)];
           const run = recent.filter(i => (i.category || '') === c).length;
-          const s = effectiveScore(q[at.get(c)]) * Math.pow(MIX.factor, run);
-          if (s > bestScore) { best = c; bestScore = s; }
+          const s = top ? topScore(item) - MIX.topStep * run : effectiveScore(item) * Math.pow(MIX.factor, run);
+          if (s > bestScore || (s === bestScore && (!bestItem || compareItems(item, bestItem) < 0))) {
+            best = c; bestScore = s; bestItem = item;
+          }
         }
         out.push(queues.get(best)[at.get(best)]);
         at.set(best, at.get(best) + 1);
@@ -622,7 +631,7 @@
       } else {
 
         const sorted = ITEMS.filter(inCat).sort(compareItems);
-        const all = cat === 'all' && sortMode === 'recent' ? mixCategories(sorted) : sorted;
+        const all = cat === 'all' ? mixCategories(sorted) : sorted;
         rankOf = new Map(all.map((item, i) => [item.id, i + 1]));
 
         rows = wantSeen ? all.filter(isSeen) : (sortMode === 'top' ? all : all.filter(i => !isSeen(i)));

@@ -1705,10 +1705,12 @@ def render(items, cfg):
         out = []
         while len(out) < len(pairs):
             recent = out[-8:]
-            best, best_score = None, -1.0
+            prev = out[-1][0].get("category", "") if out else None
+            has_other = any(at[c] < len(q) and c != prev for c, q in queues.items())
+            best, best_score = None, float("-inf")
             for c, q in queues.items():
                 idx = at[c]
-                if idx >= len(q):
+                if idx >= len(q) or (has_other and c == prev):
                     continue
                 run = sum(1 for r in recent if r[0].get("category", "") == c)
                 s = q[idx][1] * (0.88 ** run)

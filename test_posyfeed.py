@@ -2,6 +2,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import threading
@@ -369,6 +370,20 @@ class PosyfeedTests(unittest.TestCase):
         self.assertIn('"low_ok"', shown)
         self.assertNotIn('"low_hold"', shown)
         self.assertNotIn('"low_hold"', removed)
+
+        # Category mixing avoids back-to-back repeats while another category remains, and handles single-category feeds
+        mix_items = [
+            self._item("t1", "Tech 1", 10, category="tech"),
+            self._item("t2", "Tech 2", 10, category="tech"),
+            self._item("t3", "Tech 3", 10, category="tech"),
+            self._item("s1", "Sci 1", 7, category="science"),
+            self._item("s2", "Sci 2", 7, category="science"),
+        ]
+        mix_html = pf.render(mix_items, cfg).split('<main id="list">', 1)[1].split("</main>", 1)[0]
+        cats_order = re.findall(r'data-cat="([^"]+)"', mix_html)
+        self.assertEqual(cats_order, ["tech", "science", "tech", "science", "tech"])
+        single_html = pf.render(mix_items[:2], cfg).split('<main id="list">', 1)[1].split("</main>", 1)[0]
+        self.assertEqual(re.findall(r'data-cat="([^"]+)"', single_html), ["tech", "tech"])
 
     def test_multilingual_translation_rerank_and_render(self):
         # Language code normalization and injection rejection
