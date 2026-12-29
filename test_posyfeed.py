@@ -343,7 +343,7 @@ class PosyfeedTests(unittest.TestCase):
         cfg.site_url = "https://posyfeed.com"
         cfg.reddit_handmade = {"Pottery": 4000}
         items = [
-            self._item("a", "</script><script>x=1</script>", 9, category="tech"),
+            self._item("a", "</noscript></script><script>x=1</script>", 9, category="tech"),
             self._item("m", "Wood clock", 7, source="r/Pottery", category="art", points=5000),
             self._item("badcat", "Old", 8, category="art"),
             self._item("p1", "Launch photo", 8, source="r/robotics", tag="photo", points=120),
@@ -352,13 +352,14 @@ class PosyfeedTests(unittest.TestCase):
             self._item("low_hold", "Decent 1pt post", 7, source="hn", category="tech", points=2, comments=0),
         ]
         html_out = pf.render(items, cfg)
-        self.assertEqual(html_out.count("</script>"), 1)
+        self.assertEqual(html_out.count("</script>"), 2)
+        self.assertEqual(html_out.count("</noscript>"), 2)
         self.assertIn("\\u003c/script\\u003e", html_out)
-        self.assertIn("&lt;/script&gt;&lt;script&gt;x=1&lt;/script&gt;", html_out)
+        self.assertIn("&lt;/noscript&gt;&lt;/script&gt;&lt;script&gt;x=1&lt;/script&gt;", html_out)
         self.assertIn('<meta name="robots" content="noimageindex">', html_out)
         self.assertIn('<link rel="canonical" href="https://posyfeed.com/">', html_out)
         self.assertIn('<meta property="og:url" content="https://posyfeed.com/">', html_out)
-        self.assertIn('<main id="list"><div class="item"', html_out)
+        self.assertIn('<main id="list"><noscript><div class="item"', html_out)
         self.assertIn('<nav id="nav" aria-label="View" hidden>', html_out)
         self.assertIn('<a data-cat="all" href="/" aria-current="page">all</a>', html_out)
         self.assertIn('data-cat="tech"', html_out)

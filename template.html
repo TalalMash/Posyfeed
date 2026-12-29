@@ -43,7 +43,7 @@
       }
     }
 
-    body.neg { --head: #6b2f3a; --head-fg: #f6ecee; --head-nav: #e6cdd2; --head-sub: #cfaab2; --logo: #f6ecee; }
+    :root.neg { --head: #6b2f3a; --head-fg: #f6ecee; --head-nav: #e6cdd2; --head-sub: #cfaab2; --logo: #f6ecee; }
     html { font-size: 80%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     body {
       margin: 0;
@@ -104,7 +104,14 @@
     .tagline { margin-top: 0.45rem; font-size: var(--meta); color: var(--head-sub); }
     .neg header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand nav" "tag font"; column-gap: 0.9rem; align-items: start; }
     .neg .top, .neg .bar { display: contents; }
+    .neg .cats { display: none; }
     .neg .font-ctrl { grid-area: font; justify-self: end; align-self: end; margin: 0.15rem 0 -0.3rem; }
+    html:not(.js) noscript { display: block; }
+    html.js noscript { display: none; }
+    html.boot #page { min-height: 100vh; }
+    html.boot #footer { display: none; }
+    html.boot.neg .tagline-pos { display: none; }
+    html.boot.neg .tagline-neg { display: block; }
 
     main { padding: 0.5rem 0 0.3rem; }
     .item { display: flex; align-items: flex-start; padding: 0.2rem 0.6rem 0.2rem 0; margin-bottom: 0.15rem; }
@@ -241,6 +248,21 @@
     @media (max-width: 385px) { .by { display: none; } }
     @media (max-width: 345px) { .brand { font-size: 1.15rem; } .brand a { gap: 0.25rem; } }
   </style>
+  <script>
+    {
+      const d = document.documentElement;
+      d.classList.add('js', 'boot');
+      if (location.hash.slice(1).toLowerCase().split('/')[0] === 'removed') {
+        d.classList.add('neg');
+        const tc = document.querySelector('meta[name=theme-color]');
+        if (tc) tc.content = '#6b2f3a';
+      }
+      try {
+        const s = +localStorage.getItem('posyfeed-font');
+        if (s >= 50 && s <= 120) d.style.fontSize = Math.round(s / 10) * 10 + '%';
+      } catch {}
+    }
+  </script>
 </head>
 <body>
   <div id="tech" class="target"></div><div id="ai" class="target"></div><div id="science" class="target"></div><div id="making" class="target"></div><div id="removed" class="target"></div>
@@ -264,8 +286,8 @@
         <div class="font-ctrl" id="font-ctrl" hidden><button type="button" id="font-dec" aria-label="Smaller font" title="Smaller font">&minus;</button><button type="button" id="font-reset" title="Reset font size">Font</button><button type="button" id="font-inc" aria-label="Larger font" title="Larger font">+</button></div>
       </div>
     </header>
-    <main id="list">%%INITIAL%%</main>
-    <section id="removed-list" class="nojs-removed" aria-label="Removed stories">%%INITIAL_REMOVED%%</section>
+    <main id="list"><noscript>%%INITIAL%%</noscript></main>
+    <section id="removed-list" class="nojs-removed" aria-label="Removed stories"><noscript>%%INITIAL_REMOVED%%</noscript></section>
     <footer id="footer">%%FOOTER%%</footer>
   </div>
   <button id="archive" type="button" hidden title="Move the links on screen to seen" aria-label="Move the links on screen to seen">
@@ -274,7 +296,6 @@
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    document.documentElement.classList.add('js');
     document.getElementById('removed-list')?.remove();
     const ITEMS = %%ITEMS%%;
     const REMOVED = %%REMOVED%%;
@@ -627,7 +648,7 @@
       setNote('');
       const label = CATS.find(([id]) => id === cat)[1];
       document.title = view === 'removed' ? 'Posyfeed — Removed' : cat === 'all' ? 'Posyfeed — Upbeat science & tech news' : 'Posyfeed — ' + label[0].toUpperCase() + label.slice(1);
-      document.body.classList.toggle('neg', view === 'removed');
+      document.documentElement.classList.toggle('neg', view === 'removed');
       document.querySelector('.tagline').textContent = view === 'removed' ? 'Filtered by AI: off-topic, low quality or negative' : 'A calmer feed for science, tech, and maker projects';
       const tc = document.querySelector('meta[name=theme-color]');
       if (tc) tc.content = view === 'removed' ? '#6b2f3a' : '#2c4033';
@@ -869,6 +890,7 @@
     footer.appendChild(document.createTextNode(' | '));
     footer.appendChild(link('', 'Source', 'https://github.com/TalalMash/Posyfeed'));
     syncView(false);
+    document.documentElement.classList.remove('boot');
   </script>
 </body>
 </html>
