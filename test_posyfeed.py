@@ -70,7 +70,7 @@ class PosyfeedTests(unittest.TestCase):
     def test_config_defaults_and_overrides(self):
         c = pf.Config.with_overrides("{}")
         self.assertEqual((c.runs_per_day, c.jitter_minutes, c.show_days, c.photo_min_points), (5.0, 10, 7.0, 3000))
-        self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 1, 0), c.min_score_for("hn", 15, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32")), (6, 8, 6, 7, 8))
+        self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 1, 0), c.min_score_for("hn", 15, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32"), c.min_score_for("r/coolgithubprojects"), c.min_score_for("r/WeirdWings")), (6, 8, 6, 7, 7, 8, 6))
         self.assertTrue(c.has_source("hn") and c.has_source("Quanta") and c.has_source("r/Baking"))
         self.assertTrue(c.has_traction("hn", 15, 0) and c.has_traction("hn", 0, 20) and not c.has_traction("hn", 14, 19))
         self.assertTrue(c.accepts_story("hn", 1, 0) and c.is_low_hn("hn", 1, 0) and not c.is_low_hn("hn", 15, 0))
@@ -391,6 +391,7 @@ class PosyfeedTests(unittest.TestCase):
             pf.make_story("f_ja", "元素分布を映す3次元積層型X線CMOSセンサーを開発", "https://www.riken.jp/press/2026/1/", source="RIKEN"),
             pf.make_story("f_de", "Big Boy 4014 – so funktioniert die größte aktive Dampflok der Welt", "https://www.ingenieur.de/big-boy/", source="Ingenieur.de"),
             pf.make_story("f_en", "Original English Headline", "https://www.mpg.de/en/1", source="Max Planck"),
+            pf.make_story("f_en_tld", "English Headline on Foreign TLD", "https://www.repubblica.it/en/1", source="hn"),
         ]
 
         def mock_ai(prompt):
@@ -398,6 +399,7 @@ class PosyfeedTests(unittest.TestCase):
                 {"i": 0, "vibe": "inspiring", "score": 9, "category": "science", "tag": "sensor", "why": "new sensor", "lang": "jp", "title": "[JP] 3D stacked X-ray CMOS sensor maps elemental distribution"},
                 {"i": 1, "vibe": "inspiring", "score": 8, "category": "tech", "tag": "trains", "why": "steam locomotive", "lang": "de", "title": "Big Boy 4014: how the largest active steam locomotive works"},
                 {"i": 2, "vibe": "inspiring", "score": 8, "category": "science", "tag": "physics", "why": "solid result", "lang": "en", "title": "Should Not Overwrite English"},
+                {"i": 3, "vibe": "inspiring", "score": 7, "category": "science", "tag": "nature", "why": "nice", "lang": "it"},
             ])
 
         ranked = pf.rank_items(stories, ["science", "machines"], ["politics"], mock_ai, 10, 1_797_484_226_420)
@@ -409,6 +411,8 @@ class PosyfeedTests(unittest.TestCase):
         self.assertEqual(ranked[2]["title"], "Original English Headline")
         self.assertNotIn("lang", ranked[2])
         self.assertNotIn("origTitle", ranked[2])
+        self.assertEqual(ranked[3]["title"], "English Headline on Foreign TLD")
+        self.assertNotIn("lang", ranked[3])
 
         # State round-trip and dedupe against origTitle
         st_path = str(self.dir / "items.json")

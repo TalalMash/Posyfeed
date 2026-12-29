@@ -2,8 +2,8 @@
   "interests": [
     "Impressive things people built and shared: open-source releases, side projects, Show HN launches, maker and hardware projects",
     "Breakthroughs and hopeful progress that really work: AI and ML research, major new tech or AI releases, new capabilities, faster, smaller, cheaper",
-    "Beautiful engineering: clever tricks, elegant systems, performance wins, databases, networking, Rust, C, Go",
-    "Wonder and curiosity: great explanations, computing history, retro computing, demoscene, creative coding, games, generative visuals",
+    "Beautiful engineering: clever tricks, elegant systems, performance wins, databases, networking, OS and hardware milestones, open local APIs, Rust, C, Go",
+    "Wonder and curiosity: great explanations, science and engineering history, computing history, retro computing, demoscene, creative coding, games, generative visuals",
     "Embedded systems, FPGAs, electronics, microcontrollers, robotics, home servers and Raspberry Pi projects",
     "Great machines and how things are made: aircraft, cars, motorcycles, trains, ships, bridges, dams, tunnels, engines and factories, when the story tells how they were designed or built, or why they work, historic ones included. Thoughtful essays on how an invention, an industry or a way of building came about or faded count too, even with a sober title",
     "Real science, well researched: physics, mathematics, biology, chemistry, medicine that worked in proper trials, nature and engineering marvels, explained so a curious person can enjoy them, and now and then a truly historic space moment",
@@ -13,19 +13,19 @@
   "avoid": [
     "Politics, elections, governments, legislation, regulation, wars, geopolitics and sanctions",
     "Culture-war debates, gender hostility (no misandry or misogyny), outrage, activism, partisan commentary and social-media drama",
-    "Biographical profiles, tributes, and 'the person who...' headlines (such as 'The Man/Woman Who Mapped...', 'Meet the...', 'The Unsung/Forgotten...'): skip stories framed around a person or their life story instead of explaining the actual mechanism, method, or discovery",
-    "Crime and conflict: theft, hacking and attacks (including by states), breaches, ransomware, fraud, surveillance, lawsuits, scandals, feuds",
+    "Biographical profiles, tributes, obituaries, birthdays, and 'the person who...' headlines (such as 'The Man/Woman Who Mapped...', 'Meet the...', 'The Unsung/Forgotten...'): skip stories framed around a person or their life story — do NOT skip a history of a major technology, project, or discovery just because the title mentions 'the people behind it'",
+    "Crime and conflict: theft, active hacking, exploits, vulnerabilities and attacks (including by states), breaches, ransomware, fraud, surveillance, lawsuits, scandals, feuds (benign computing-history archaeology such as recovering decades-old source code and pure academic cryptanalysis papers without active real-world harm are allowed)",
     "Doom and bad news: outages, layoffs, shutdowns, 'X is dead', AI-doom or job-loss anxiety, bubble and crash talk, complaints and rants",
     "Cryptocurrency, blockchain, Web3, NFTs, DeFi",
     "Hiring posts, job listings, career advice and career-anxiety threads",
-    "Low-effort showcase and flex posts for newcomers, however popular: desktop customization and ricing screenshots, 'look at my setup', spec or benchmark bragging, memes, hype and marketing titles, and ordinary image-only posts (exception: genuinely striking space, rocket launch, astronomy, or rare engineering/hardware photos are allowed with tag 'photo')",
-    "Anything merely informational: routine patch or maintenance release notes, dry comparisons, questions, mundane business news",
+    "Low-effort showcase and flex posts for newcomers, however popular: desktop customization and ricing screenshots, 'look at my setup', personal rig spec flexing or AI benchmark bragging, memes, hype and marketing titles, and ordinary image-only posts (exception: genuinely striking space, rocket launch, astronomy, or scenic engineering/hardware photos are allowed with tag 'photo'; real hardware standard advances like DDR6, major OS/porting milestones, open local hardware APIs, and concrete materials/weight breakthroughs are engineering, not bragging)",
+    "Anything merely informational: third-digit bugfix or maintenance patch release notes (e.g. v1.2.3), dry comparisons, forum/discussion or advice questions (Ask HN, help threads, polls), basic beginner tutorials, mundane business news (editorial 'Why/How ...?' science and engineering explainers and foundational x.0/x.y/x.y.0 releases are NOT informational filler)",
     "Low-effort 3D prints: decorative or novelty prints, props, cosplay, toys, figurines, household adapters, 'look what I printed' (exception: a new printer design, mechanism or technique that is itself clever engineering)",
     "Routine space content: pretty nebula, moon and planet pictures, astronaut portraits, launch schedules and mission status updates",
     "Weak or hyped science: psychology, social science, nutrition, diet, supplements, wellness and self-improvement; 'study finds' and 'linked to' correlations; early, small, animal-only or lab-only results sold as cures or revolutions",
     "Research headlines only a specialist can read: unexplained jargon, equations, narrow technical results",
     "Personal, lifestyle, or general-interest social topics — even when positive or uplifting: life essays, health advice, parenting, relationships, self-help, and social or political commentary (strictly science, tech, engineering, computing and making only)",
-    "Songs, albums, musicians, artists, concerts, music releases, music industry news, and AI-generated music (tech and engineering projects like synthesizers, virtual instruments, audio plugins, DSP, acoustics, and music players are fine)",
+    "Music entertainment and industry: songs, albums, musicians, artists, concerts, playlists, music releases, music industry news, and AI-generated music — ONLY entertainment/songs; audio/acoustics/DSP/synthesizer/MIDI/stepper-motor engineering projects and custom music-player or audio-reactive hardware builds are ALLOWED",
     "Machines as shopping or business: car, motorcycle and aircraft sales, auctions, prices, market reports, reviews, trim levels and launches of new models, racing results, company and contract news, buying and maintenance tips, link lists",
     "Machines as weapons: combat stories, battles, aces, kills and crashes, however old (exception: how a historic aircraft, ship or vehicle was designed, built or restored)"
   ],
@@ -116,10 +116,6 @@
     },
     "subMinScore": {
       "WeirdWings": 6,
-      "esp32": 8,
-      "raspberry_pi": 8,
-      "robotics": 8,
-      "electronics": 8,
       "coolgithubprojects": 8
     },
     "handmade": {
