@@ -1996,7 +1996,7 @@ def find_duplicates(items, cfg, recheck, run):
         + 'Reply with ONLY a JSON array of [p, "short 3-6 word shared subject"] pairs for the pairs that genuinely report the same news, for example [[0,"C-Portify USB-C kit"],[3,"Muon bell detector"]]. Reply [] if none match. No markdown, no other text.'
     )
 
-    # Pass 1: overlapping chronological windows so Haiku compares ~160 nearby stories at a time.
+    # Pass 1: overlapping chronological windows so the model compares ~160 nearby stories at a time.
     windows = []
     if len(shown) <= DUPE_WINDOW:
         windows.append(list(range(len(shown))))

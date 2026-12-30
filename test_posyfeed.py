@@ -97,7 +97,7 @@ class PosyfeedTests(unittest.TestCase):
         self.assertTrue(ov.no_sandbox and ov.reddit_subs == ["rust"] and ov.has_traction("r/rust", 9, 0))
         self.assertEqual((c.ai_base_url, c.ai_model, c.ai_api_key_env, c.ai_command), ("https://api.openai.com/v1", "", "OPENAI_API_KEY", []))
         self.assertEqual(pf.ai_endpoint(c), "https://api.openai.com/v1/chat/completions")
-        ai_ov = pf.Config.with_overrides('{"ai":{"baseUrl":"http://127.0.0.1:11434/v1/","model":"qwen3:8b"}}')
+        ai_ov = pf.Config.with_overrides('{"ai":{"baseUrl":"http://127.0.0.1:11434/v1/","model":"local-model"}}')
         self.assertEqual(pf.ai_endpoint(ai_ov), "http://127.0.0.1:11434/v1/chat/completions")
         cmd_ov = pf.Config.with_overrides(json.dumps({"ai": {"command": [sys.executable, "-c", "import sys; print(sys.stdin.read().upper())"]}}))
         self.assertEqual(pf.make_ai_runner(cmd_ov)("ok").strip(), "OK")
