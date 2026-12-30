@@ -255,6 +255,22 @@ class PosyfeedTests(unittest.TestCase):
         self.assertEqual([i["group"] for i in items], ["hn_0", "hn_0"])
         pf.find_duplicates(items, self._cfg(), True, lambda _: "[]")
         self.assertEqual([i["group"] for i in items], ["hn_0", "hn_1"])
+        # Candidate-pair pass catches shared-token non-exact duplicates even 5 days apart when window pass misses them
+        day = pf.DAY_MS
+        t0 = 1_800_000_000_000
+        late_dupes = [
+            self._item("hn_c1", "C-Portify: USB-B to USB-C conversion kit", 7, posted=t0 - 5 * day, ts=t0 - 5 * day),
+            self._item("hn_c2", "C-Portify: USB-B Replacement That Fits", 7, posted=t0, ts=t0),
+        ]
+        calls = []
+
+        def mock_dupes(prompt):
+            calls.append(prompt)
+            return '[[0,"C-Portify USB-C kit"]]' if '"p":0' in prompt else "[]"
+
+        pf.find_duplicates(late_dupes, self._cfg(), True, mock_dupes)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(late_dupes[0]["group"], late_dupes[1]["group"])
 
     def test_prompt_injection_and_input_hardening(self):
         # Text sanitization: control chars, BiDi overrides, ZWSP, Unicode Tags, length cap; keeps emoji ZWJ
