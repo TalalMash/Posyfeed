@@ -71,8 +71,10 @@ class PosyfeedTests(unittest.TestCase):
     def test_config_defaults_and_overrides(self):
         c = pf.Config.with_overrides("{}")
         self.assertEqual((c.runs_per_day, c.jitter_minutes, c.show_days, c.photo_min_points), (5.0, 10, 7.0, 3000))
-        self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 5, 0), c.min_score_for("hn", 25, 0), c.min_score_for("HN Pool", 5, 0), c.min_score_for("HN Pool", 25, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32"), c.min_score_for("r/coolgithubprojects"), c.min_score_for("r/WeirdWings")), (6, 8, 6, 7, 6, 7, 7, 8, 6))
-        self.assertTrue(c.has_source("hn") and c.has_source("Quanta") and c.has_source("r/Baking"))
+        self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 5, 0), c.min_score_for("hn", 25, 0), c.min_score_for("HN Pool", 5, 0), c.min_score_for("HN Pool", 25, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32"), c.min_score_for("r/raspberry_pi"), c.min_score_for("r/electronics"), c.min_score_for("r/robotics"), c.min_score_for("r/coolgithubprojects"), c.min_score_for("r/WeirdWings")), (6, 8, 6, 7, 6, 7, 8, 8, 8, 8, 8, 6))
+        self.assertTrue(c.has_source("hn") and c.has_source("Quanta") and c.has_source("r/Baking") and not c.has_source("Hackster"))
+        self.assertTrue(c.has_traction("r/esp32", 300, 0) and not c.has_traction("r/esp32", 299, 119))
+        self.assertTrue(c.has_traction("r/raspberry_pi", 500, 0) and not c.has_traction("r/raspberry_pi", 499, 199))
         self.assertTrue(c.is_hn("hn") and c.is_hn("HN Pool") and c.is_hn_feed("HN Pool") and not c.is_hn("Quanta"))
         self.assertTrue(c.has_traction("hn", 25, 0) and c.has_traction("hn", 0, 20) and not c.has_traction("hn", 24, 19))
         self.assertTrue(c.has_traction("HN Pool", 25, 0) and c.has_traction("HN Pool", 0, 20) and not c.has_traction("HN Pool", 24, 19))
@@ -566,7 +568,7 @@ class PosyfeedTests(unittest.TestCase):
 
         # Defaults include HN Pool and the verified international feeds
         defaults_cfg = pf.Config.with_overrides("{}")
-        self.assertEqual(len(defaults_cfg.feeds), 49)
+        self.assertEqual(len(defaults_cfg.feeds), 48)
         for name in ("HN Pool", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
             self.assertIn(name, defaults_cfg.feeds)
 
