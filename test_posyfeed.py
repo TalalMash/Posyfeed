@@ -568,8 +568,8 @@ class PosyfeedTests(unittest.TestCase):
 
         # Defaults include HN Pool and the verified international feeds
         defaults_cfg = pf.Config.with_overrides("{}")
-        self.assertEqual(len(defaults_cfg.feeds), 48)
-        for name in ("HN Pool", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
+        self.assertEqual(len(defaults_cfg.feeds), 49)
+        for name in ("HN Pool", "EEVblog", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
             self.assertIn(name, defaults_cfg.feeds)
 
     def test_hn_algolia_bisection_dead_pruning_and_pool_priority(self):

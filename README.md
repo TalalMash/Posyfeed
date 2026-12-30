@@ -72,7 +72,7 @@ merge, arrays replace).
 | `photoMinPoints` | `3000` | Upvote bar for `tag: "photo"` posts on HN/Reddit (`0` disables) |
 | `hn` | 4 pages, `25` pts / `20` comments, `lowMinPoints: 5`, `lowMinAgeHours: 3`, `lowMinScore: 8`, `poolLowMinScore: 7`, `lowMaxRank: 6` | HN & `HN Pool` traction bars, settle wait and vouch floor for low-point stories, stricter score bars (`0` disables), and low-point ranking cap |
 | `reddit` | 30 subs, score `7`, `200` pts / `80` comments | Subreddits, per-sub overrides, and `handmade` craft subs (routed to `making`) |
-| `feeds.sites` | 48 feeds | `{ "Name": "url" }` RSS/Atom/HF Daily Papers/HN HTML feeds (`""` disables a default) |
+| `feeds.sites` | 49 feeds | `{ "Name": "url" }` RSS/Atom/HF Daily Papers/HN HTML feeds (`""` disables a default) |
 | `schedule.runsPerDay` / `jitterMinutes` | `5` / `10` | Evenly spaced crawl slots per 24h + random `0..=N` min jitter |
 | `cache.file` / `cache.minutes` | `"crawl-cache.json"` / `60` | Crawl cache path and TTL (`0` disables) |
 | `state` / `output` | `"items.json"` / `"public/index.html"` | State and rendered HTML paths |
