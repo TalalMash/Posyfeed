@@ -417,9 +417,13 @@ class Config:
         self.photo_min_points = int(_num(j.get("photoMinPoints"), 300))
         self.hn_pages = strs(hn.get("pages"))
         self.hn_delay_ms = max(0, int(_num(hn.get("crawlDelay"), 30_000)))
-        self.hn_min_points = int(_num(hn.get("minPoints"), 15))
+        self.hn_min_points = int(_num(hn.get("minPoints"), 25))
         self.hn_min_comments = int(_num(hn.get("minComments"), 20))
+        self.hn_low_min_points = max(0, int(_num(hn.get("lowMinPoints"), 0)))
+        self.hn_low_min_age_ms = max(0, int(float(_num(hn.get("lowMinAgeHours"), 0.0)) * 3_600_000))
         self.hn_low_min_score = max(0, int(_num(hn.get("lowMinScore"), 0)))
+        self.hn_pool_low_min_score = max(0, int(_num(hn.get("poolLowMinScore"), self.hn_low_min_score)))
+        self.hn_low_max_rank = max(0, int(_num(hn.get("lowMaxRank"), 0)))
         self.reddit_subs = strs(rd.get("subs"))
         self.reddit_delay_ms = max(0, int(_num(rd.get("crawlDelay"), 5_000)))
         self.posts_per_sub = max(0, int(_num(rd.get("postsPerSub"), 30)))
@@ -499,6 +503,20 @@ class Config:
     def is_feed(self, source):
         return source in self.feeds
 
+    def is_hn_feed(self, source):
+        u = self.feeds.get(source, "")
+        return bool(u) and (urllib.parse.urlsplit(u).hostname or "").lower() == "news.ycombinator.com"
+
+    def is_hn(self, source):
+        return source == "hn" or self.is_hn_feed(source)
+
+    def low_hn_score_bar(self, source):
+        if source == "hn":
+            return self.hn_low_min_score
+        if self.is_hn_feed(source):
+            return self.hn_pool_low_min_score
+        return 0
+
     def handmade_bar(self, source):
         if not source.startswith("r/"):
             return None
@@ -515,11 +533,11 @@ class Config:
         return source == "hn" or self.is_feed(source)
 
     def has_traction(self, source, points, comments):
-        if self.is_feed(source):
+        if self.is_feed(source) and not self.is_hn_feed(source):
             return True
         if (bar := self.handmade_bar(source)) is not None:
             return points >= bar
-        mp, mc = (self.hn_min_points, self.hn_min_comments) if source == "hn" else (self.reddit_min_points, self.reddit_min_comments)
+        mp, mc = (self.hn_min_points, self.hn_min_comments) if self.is_hn(source) else (self.reddit_min_points, self.reddit_min_comments)
         if source.startswith("r/"):
             sub = source[2:].lower()
             if (n := next((v for k, v in self.reddit_sub_min_points.items() if k.lower() == sub), None)) is not None:
@@ -527,21 +545,35 @@ class Config:
         return (mp <= 0 and mc <= 0) or (points >= 0 and points >= mp) or (comments >= 0 and comments >= mc)
 
     def is_low_hn(self, source, points, comments):
-        return source == "hn" and self.hn_low_min_score > 0 and not self.has_traction(source, points, comments)
+        return self.low_hn_score_bar(source) > 0 and not self.has_traction(source, points, comments)
 
-    def accepts_story(self, source, points, comments):
-        return self.has_traction(source, points, comments) or self.is_low_hn(source, points, comments)
+    def low_hn_ready(self, source, points, comments, when=0, now=None):
+        if not self.is_low_hn(source, points, comments):
+            return False
+        if self.hn_low_min_points > 0 and points < self.hn_low_min_points:
+            return False
+        if self.hn_low_min_age_ms > 0 and when > 0 and now is not None and now - when < self.hn_low_min_age_ms:
+            return False
+        return True
+
+    def accepts_story(self, source, points, comments, when=0, now=None):
+        return self.has_traction(source, points, comments) or self.low_hn_ready(source, points, comments, when, now)
 
     def min_score_for(self, source, points=-1, comments=-1):
-        if source == "hn":
+        if self.is_hn(source):
             if (points >= 0 or comments >= 0) and self.is_low_hn(source, points, comments):
-                return max(self.min_score, self.hn_low_min_score)
+                return max(self.min_score, self.low_hn_score_bar(source))
             return self.min_score
         if not source.startswith("r/") or self.is_handmade(source):
             return self.min_score
         sub = source[2:].lower()
         own = next((v for k, v in self.reddit_sub_min_score.items() if k.lower() == sub), self.reddit_min_score)
         return max(self.min_score, own)
+
+    def rank_score_for(self, source, score, points=-1, comments=-1):
+        if self.hn_low_max_rank > 0 and (points >= 0 or comments >= 0) and self.is_low_hn(source, points, comments):
+            return min(score, self.hn_low_max_rank)
+        return score
 
     def passes_photo_gate(self, tag, points):
         return tag.strip().lower() != "photo" or self.photo_min_points <= 0 or points >= self.photo_min_points
@@ -1143,10 +1175,7 @@ def http_get(url, timeout=30.0, max_bytes=MAX_HTTP_BYTES):
     return _decode_body(data, charset)
 
 
-def parse_algolia_hn(text):
-    hits = json.loads(text).get("hits")
-    if not isinstance(hits, list):
-        raise RuntimeError("Algolia response has no hits")
+def _parse_algolia_hits(hits):
     out = []
     for h in hits:
         if not isinstance(h, dict):
@@ -1160,26 +1189,85 @@ def parse_algolia_hn(text):
     return out
 
 
+def parse_algolia_hn(text):
+    hits = json.loads(text).get("hits")
+    if not isinstance(hits, list):
+        raise RuntimeError("Algolia response has no hits")
+    return _parse_algolia_hits(hits)
+
+
+def _algolia_window(endpoint, start_s, end_s, extra="", depth=0):
+    if end_s <= start_s:
+        return []
+    nf = f"created_at_i>{start_s},created_at_i<={end_s}" + (f",{extra}" if extra else "")
+    url = f"https://hn.algolia.com/api/v1/{endpoint}?tags=story&numericFilters={urllib.parse.quote(nf)}&hitsPerPage=1000"
+    payload = json.loads(http_get(url))
+    hits = payload.get("hits")
+    if not isinstance(hits, list):
+        raise RuntimeError("Algolia response has no hits")
+    nb_hits = int(_num(payload.get("nbHits"), len(hits)))
+    if nb_hits > len(hits) and len(hits) > 0 and end_s - start_s > 3600 and depth < 6:
+        mid = (start_s + end_s) // 2
+        return _algolia_window(endpoint, start_s, mid, extra, depth + 1) + _algolia_window(endpoint, mid, end_s, extra, depth + 1)
+    return _parse_algolia_hits(hits)
+
+
 def scrape_hn_algolia(cfg, now):
+    now_s = now // 1000
     since = max(0, (now - int((cfg.show_days + 0.25) * DAY_MS)) // 1000)
-    queries = []
+    batches = []
     if cfg.hn_min_points <= 0 and cfg.hn_min_comments <= 0:
-        queries.append(f"https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i%3E{since}&hitsPerPage=1000")
+        batches.append(("search", since, now_s, ""))
     else:
         if cfg.hn_min_points > 0:
-            queries.append(f"https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i%3E{since},points%3E%3D{cfg.hn_min_points}&hitsPerPage=1000")
+            batches.append(("search", since, now_s, f"points>={cfg.hn_min_points}"))
         if cfg.hn_min_comments > 0:
-            queries.append(f"https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i%3E{since},num_comments%3E%3D{cfg.hn_min_comments}&hitsPerPage=1000")
+            batches.append(("search", since, now_s, f"num_comments>={cfg.hn_min_comments}"))
         if cfg.hn_low_min_score > 0:
-            low_since = max(0, (now - DAY_MS) // 1000)
-            queries.append(f"https://hn.algolia.com/api/v1/search_by_date?tags=story&numericFilters=created_at_i%3E{low_since}&hitsPerPage=1000")
+            end_low = max(since, (now - cfg.hn_low_min_age_ms) // 1000)
+            if cfg.hn_low_min_points > 0:
+                extra = f"points>={cfg.hn_low_min_points}"
+                if cfg.hn_min_points > cfg.hn_low_min_points:
+                    extra += f",points<{cfg.hn_min_points}"
+                batches.append(("search", since, end_low, extra))
+            else:
+                low_since = max(0, (now - DAY_MS) // 1000)
+                batches.append(("search_by_date", low_since, max(low_since, end_low), ""))
     seen, out = set(), []
-    for q in queries:
-        for s in parse_algolia_hn(http_get(q)):
+    for ep, start_s, end_s, extra in batches:
+        for s in _algolia_window(ep, start_s, end_s, extra):
             if s["id"] not in seen:
                 seen.add(s["id"])
                 out.append(s)
     return out
+
+
+def _hn_oid(item):
+    if m := re.search(r"[?&]id=(\d+)", item.get("commentsUrl", "")):
+        return m[1]
+    return item["id"][3:] if item["id"].startswith("hn_") and item["id"][3:].isdigit() else ""
+
+
+def verify_hn_items(suspects):
+    alive, checked = {}, set()
+    for off in range(0, len(suspects), 40):
+        chunk = suspects[off:off + 40]
+        pairs = [(i, oid) for i in chunk if (oid := _hn_oid(i))]
+        if not pairs:
+            continue
+        tags = "story,(" + ",".join(f"story_{oid}" for _, oid in pairs) + ")"
+        url = f"https://hn.algolia.com/api/v1/search?tags={urllib.parse.quote(tags, safe=',()')}&hitsPerPage={max(len(pairs) * 2, 100)}"
+        try:
+            hits = parse_algolia_hn(http_get(url))
+        except Exception as e:
+            log_warn(f"HN dead-story check failed, skipping: {e}")
+            break
+        by_oid = {s["id"][3:]: s for s in hits if s["id"].startswith("hn_")}
+        for item, oid in pairs:
+            checked.add(item["id"])
+            if (hit := by_oid.get(oid)) is not None:
+                alive[item["id"]] = hit
+    return alive, checked
 
 
 def _eval_stories(raw):
@@ -1264,7 +1352,7 @@ def scrape_all(cfg):
         done, hn_done = 0, False
         if use_api:
             STATUS.set_progress("scraping", done, total, "HN (Algolia)")
-            key = f"hn:algolia:{cfg.show_days}:{cfg.hn_min_points}:{cfg.hn_min_comments}:{cfg.hn_low_min_score}"
+            key = f"hn:algolia:{cfg.show_days}:{cfg.hn_min_points}:{cfg.hn_min_comments}:{cfg.hn_low_min_points}:{cfg.hn_low_min_age_ms}:{cfg.hn_low_min_score}:{cfg.hn_pool_low_min_score}"
             if cached := cache.get(key, now_ms()):
                 log(f"HN (Algolia): {len(cached[0])} stories (cached, {human(cached[1])} old)")
                 all_stories.extend(cached[0])
@@ -1635,31 +1723,32 @@ def story_time(i):
 
 
 def _photo_ok(i, cfg):
-    return cfg.is_feed(i["source"]) or cfg.passes_photo_gate(i["tag"], i["points"])
+    return (cfg.is_feed(i["source"]) and not cfg.is_hn_feed(i["source"])) or cfg.passes_photo_gate(i["tag"], i["points"])
 
 
 def may_show(i, newest, cfg):
     return story_time(i) >= newest - int(cfg.show_days * DAY_MS) - DAY_MS
 
 
-def split_week(items, cfg):
+def split_week(items, cfg, now=None):
+    ref_now = now_ms() if now is None else now
     passes = lambda i: i["score"] >= cfg.min_score_for(i["source"], i["points"], i["comments"]) and _photo_ok(i, cfg)
-    judged = [i for i in items if cfg.has_source(i["source"]) and cfg.accepts_story(i["source"], i["points"], i["comments"]) and (cfg.is_handmade(i["source"]) or not i["category"] or i["category"] in CATEGORIES)]
+    judged = [i for i in items if cfg.has_source(i["source"]) and cfg.accepts_story(i["source"], i["points"], i["comments"], story_time(i), ref_now) and (cfg.is_handmade(i["source"]) or not i["category"] or i["category"] in CATEGORIES)]
     eligible = [i for i in judged if passes(i)]
     newest = max((story_time(i) for i in eligible), default=max((story_time(i) for i in judged), default=0))
     since = newest - int(cfg.show_days * DAY_MS)
-    eff = lambda i: float(i["score"]) * (0.5 ** (max(0, newest - story_time(i)) / DAY_MS / max(cfg.half_life_days, 0.1)))
+    eff = lambda i: float(cfg.rank_score_for(i["source"], i["score"], i["points"], i["comments"])) * (0.5 ** (max(0, newest - story_time(i)) / DAY_MS / max(cfg.half_life_days, 0.1)))
     kept = sorted(((eff(i), i) for i in eligible if story_time(i) >= since), key=lambda p: (-p[0], p[1]["id"]))
     removed = sorted((i for i in judged if story_time(i) >= since and not passes(i) and cfg.has_traction(i["source"], i["points"], i["comments"])), key=lambda i: (-story_time(i), i["id"]))
     return kept, removed
 
 
-def shown_stories(items, cfg):
-    return split_week(items, cfg)[0]
+def shown_stories(items, cfg, now=None):
+    return split_week(items, cfg, now)[0]
 
 
-def render(items, cfg):
-    kept, removed = split_week(items, cfg)
+def render(items, cfg, now=None):
+    kept, removed = split_week(items, cfg, now)
     updated = iso(max(i["ts"] for _, i in kept)) if kept else ""
     entries, entry_of = [], {}
     for eff_s, i in kept:
@@ -1671,6 +1760,7 @@ def render(items, cfg):
 
     def page_row(i, also):
         row = {k: i[k] for k in ("id", "title", "commentsUrl", "source", "score", "ts", "posted", "points")}
+        row["score"] = cfg.rank_score_for(i["source"], i["score"], i["points"], i["comments"])
         row["url"] = open_url(i["url"], i["commentsUrl"])
         cat = "making" if cfg.is_handmade(i["source"]) else i["category"]
         if cat:
@@ -1688,7 +1778,7 @@ def render(items, cfg):
             if not _photo_ok(i, cfg):
                 held = f"photo needs {cfg.photo_min_points}+ upvotes"
             elif i["score"] < bar:
-                who = "low-point HN" if i["source"] == "hn" else "Reddit"
+                who = "low-point HN" if cfg.is_hn(i["source"]) else "Reddit"
                 held = f"scored {i['score']}, {who} needs {bar}+"
         why = i["why"].strip()
         row = {k: i[k] for k in ("id", "title", "commentsUrl", "source", "score", "ts", "posted", "points")}
@@ -2146,7 +2236,7 @@ def rerank(cfg):
     to_rank = [
         make_story(i["id"], i.get("origTitle") or i["title"], i["url"], i["commentsUrl"], i["source"], i["posted"], i["points"], i["comments"], i["summary"])
         for i in state.items
-        if may_show(i, newest, cfg) and (cfg.has_traction(i["source"], i["points"], i["comments"]) or (cfg.is_low_hn(i["source"], i["points"], i["comments"]) and i["score"] >= cfg.min_score_for(i["source"], i["points"], i["comments"])))
+        if may_show(i, newest, cfg) and (cfg.has_traction(i["source"], i["points"], i["comments"]) or (cfg.low_hn_ready(i["source"], i["points"], i["comments"], story_time(i), now) and i["score"] >= cfg.min_score_for(i["source"], i["points"], i["comments"])))
     ]
     log(f"re-judging {len(to_rank)} stories")
     run_ai = make_ai_runner(cfg)
@@ -2187,6 +2277,8 @@ def run_once(cfg, slot):
     if total == 0:
         raise RuntimeError("nothing could be scraped (offline, or blocked?); the page is unchanged")
     state = State.load(cfg.state)
+    now = now_ms()
+    since_hn = now - int((cfg.show_days + 0.25) * DAY_MS)
     latest = {}
     feed_by_id = {}
     hn_by_url = {}
@@ -2196,15 +2288,20 @@ def run_once(cfg, slot):
             latest[s["id"]] = s
         if cfg.is_feed(s["source"]):
             feed_by_id[s["id"]] = s["source"]
-        if s["source"] == "hn":
+        if cfg.is_hn(s["source"]):
             uk = url_key(s["url"])
             prev_u = hn_by_url.get(uk)
             if prev_u is None or (s["points"], s["comments"]) > (prev_u["points"], prev_u["comments"]):
                 hn_by_url[uk] = s
+    for s in scraped:
+        best = latest.get(s["id"])
+        if best is not None and (best["points"], best["comments"]) > (s["points"], s["comments"]):
+            s["points"], s["comments"] = best["points"], best["comments"]
     refreshed = 0
+    suspects = []
     for item in state.items:
         item["url"] = open_url(item["url"], item["commentsUrl"])
-        if cfg.is_low_hn(item["source"], item["points"], item["comments"]) and (promoted := feed_by_id.get(item["id"])):
+        if item["source"] == "hn" and not cfg.has_traction(item["source"], item["points"], item["comments"]) and (promoted := feed_by_id.get(item["id"])):
             item["source"] = promoted
         s = latest.get(item["id"])
         if s is None and cfg.is_low_hn(item["source"], item["points"], item["comments"]):
@@ -2214,6 +2311,15 @@ def run_once(cfg, slot):
                 if cand["commentsUrl"]:
                     item["commentsUrl"] = cand["commentsUrl"]
         if s is None:
+            if (
+                cfg.is_hn(item["source"])
+                and _hn_oid(item)
+                and story_time(item) >= since_hn
+                and item["posted"] > 0
+                and now - item["posted"] >= 3_600_000
+                and (cfg.accepts_story(item["source"], item["points"], item["comments"], story_time(item), now) or (cfg.is_hn_feed(item["source"]) and item["score"] >= cfg.min_score))
+            ):
+                suspects.append(item)
             continue
         if item["posted"] == 0 and s["posted"] > 0:
             item["posted"] = s["posted"]
@@ -2222,16 +2328,31 @@ def run_once(cfg, slot):
         if (s["points"] >= 0 or s["comments"] >= 0) and (s["points"], s["comments"]) != (item["points"], item["comments"]):
             item["points"], item["comments"] = s["points"], s["comments"]
             refreshed += 1
+    if suspects and any(cfg.is_hn(s["source"]) for s in scraped):
+        alive, checked = verify_hn_items(suspects)
+        dead_ids = set()
+        for item in suspects:
+            if item["id"] not in checked:
+                continue
+            if (s := alive.get(item["id"])) is not None:
+                if (s["points"] >= 0 or s["comments"] >= 0) and (s["points"], s["comments"]) != (item["points"], item["comments"]):
+                    item["points"], item["comments"] = s["points"], s["comments"]
+                    refreshed += 1
+            else:
+                dead_ids.add(item["id"])
+        if dead_ids:
+            state.items = [i for i in state.items if i["id"] not in dead_ids]
+            log(f"dropped {len(dead_ids)} dead/deleted HN stories")
     if refreshed:
         log(f"updated points/comments on {refreshed} stories already on file")
     unknown = sum(1 for s in scraped if s["points"] < 0 and s["comments"] < 0 and not cfg.is_feed(s["source"]))
     if unknown * 2 > total:
         log_warn(f"warning: no points/comments found for {unknown} of {total} stories; a site may have changed its layout")
-    scraped = [s for s in scraped if cfg.accepts_story(s["source"], s["points"], s["comments"])]
+    scraped = [s for s in scraped if cfg.accepts_story(s["source"], s["points"], s["comments"], s["posted"], now)]
     skipped = total - len(scraped)
     if skipped:
         log(f"{skipped} stories skipped for low points/comments")
-    scraped.sort(key=lambda s: 0 if cfg.has_traction(s["source"], s["points"], s["comments"]) else 1)
+    scraped.sort(key=lambda s: 0 if cfg.has_traction(s["source"], s["points"], s["comments"]) else (1 if cfg.is_hn_feed(s["source"]) else 2))
     fresh = dedupe(scraped, state)
     log(f"{total} scraped, {len(fresh)} new")
     now = now_ms()

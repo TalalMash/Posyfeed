@@ -19,8 +19,10 @@ Live site: [posyfeed.com](https://posyfeed.com)
   lists in [defaults.json](defaults.json).
 - **Cross-source deduplication**: merges duplicate stories across Hacker News, Reddit, and RSS/Atom feeds into one entry
   with `also on` links.
-- **Low-point HN discovery**: sweeps recent un-upvoted HN stories with a stricter score bar (`hn.lowMinScore`) so strong
-  niche posts that miss the front page still surface.
+- **Vouched low-point HN & HN Pool discovery**: monitors HN and `HN Pool` across crawls, holds low-point stories until
+  they settle (`hn.lowMinAgeHours`) with enough upvotes (`hn.lowMinPoints`), applies stricter AI score bars
+  (`hn.lowMinScore` / `hn.poolLowMinScore`) and capped ranking (`hn.lowMaxRank`) until they hit full traction, and drops
+  dead or deleted HN posts.
 - **Multilingual feeds**: translates non-English headlines (Japanese, German, Chinese, etc.) during ranking, marks them
   with a muted `[LANG]` tag next to the domain, and adds a Google Translate link in the metadata line.
 - **Single-file Python (stdlib only)**: zero pip dependencies, built-in scheduler and HTTP server, optional Cloudflare
@@ -68,7 +70,7 @@ merge, arrays replace).
 | `minScore` | `6` | Minimum score (`1–10`) to show |
 | `showDays` / `maxAge` / `halfLife` | `7` / `30` / `14` | Page window, `items.json` retention, and `recent` decay (days) |
 | `photoMinPoints` | `3000` | Upvote bar for `tag: "photo"` posts on HN/Reddit (`0` disables) |
-| `hn` | 4 pages, `15` pts / `20` comments, `lowMinScore: 8` | HN lists, traction thresholds, and stricter score bar for un-upvoted stories (`0` disables) |
+| `hn` | 4 pages, `25` pts / `20` comments, `lowMinPoints: 5`, `lowMinAgeHours: 3`, `lowMinScore: 8`, `poolLowMinScore: 7`, `lowMaxRank: 6` | HN & `HN Pool` traction bars, settle wait and vouch floor for low-point stories, stricter score bars (`0` disables), and low-point ranking cap |
 | `reddit` | 30 subs, score `7`, `200` pts / `80` comments | Subreddits, per-sub overrides, and `handmade` craft subs (routed to `making`) |
 | `feeds.sites` | 49 feeds | `{ "Name": "url" }` RSS/Atom/HF Daily Papers/HN HTML feeds (`""` disables a default) |
 | `schedule.runsPerDay` / `jitterMinutes` | `5` / `10` | Evenly spaced crawl slots per 24h + random `0..=N` min jitter |

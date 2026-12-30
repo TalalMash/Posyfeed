@@ -71,12 +71,24 @@ class PosyfeedTests(unittest.TestCase):
     def test_config_defaults_and_overrides(self):
         c = pf.Config.with_overrides("{}")
         self.assertEqual((c.runs_per_day, c.jitter_minutes, c.show_days, c.photo_min_points), (5.0, 10, 7.0, 3000))
-        self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 1, 0), c.min_score_for("hn", 15, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32"), c.min_score_for("r/coolgithubprojects"), c.min_score_for("r/WeirdWings")), (6, 8, 6, 7, 7, 8, 6))
+        self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 5, 0), c.min_score_for("hn", 25, 0), c.min_score_for("HN Pool", 5, 0), c.min_score_for("HN Pool", 25, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32"), c.min_score_for("r/coolgithubprojects"), c.min_score_for("r/WeirdWings")), (6, 8, 6, 7, 6, 7, 7, 8, 6))
         self.assertTrue(c.has_source("hn") and c.has_source("Quanta") and c.has_source("r/Baking"))
-        self.assertTrue(c.has_traction("hn", 15, 0) and c.has_traction("hn", 0, 20) and not c.has_traction("hn", 14, 19))
-        self.assertTrue(c.accepts_story("hn", 1, 0) and c.is_low_hn("hn", 1, 0) and not c.is_low_hn("hn", 15, 0))
-        no_low = pf.Config.with_overrides('{"hn":{"lowMinScore":0}}')
-        self.assertFalse(no_low.accepts_story("hn", 1, 0))
+        self.assertTrue(c.is_hn("hn") and c.is_hn("HN Pool") and c.is_hn_feed("HN Pool") and not c.is_hn("Quanta"))
+        self.assertTrue(c.has_traction("hn", 25, 0) and c.has_traction("hn", 0, 20) and not c.has_traction("hn", 24, 19))
+        self.assertTrue(c.has_traction("HN Pool", 25, 0) and c.has_traction("HN Pool", 0, 20) and not c.has_traction("HN Pool", 24, 19))
+        now = 1_800_000_000_000
+        old, young = now - 4 * 3_600_000, now - 3_600_000
+        self.assertFalse(c.accepts_story("hn", 4, 0, old, now))
+        self.assertFalse(c.accepts_story("hn", 5, 0, young, now))
+        self.assertTrue(c.accepts_story("hn", 5, 0, old, now) and c.is_low_hn("hn", 5, 0) and not c.is_low_hn("hn", 25, 0))
+        self.assertFalse(c.accepts_story("HN Pool", 4, 0, old, now))
+        self.assertFalse(c.accepts_story("HN Pool", 5, 0, young, now))
+        self.assertTrue(c.accepts_story("HN Pool", 5, 0, old, now) and c.is_low_hn("HN Pool", 5, 0) and not c.is_low_hn("HN Pool", 25, 0))
+        self.assertTrue(c.accepts_story("hn", 25, 0, young, now) and c.accepts_story("HN Pool", 25, 0, young, now))
+        self.assertEqual((c.rank_score_for("hn", 9, 6, 0), c.rank_score_for("hn", 9, 25, 0), c.rank_score_for("HN Pool", 8, 6, 0), c.rank_score_for("HN Pool", 8, 25, 0)), (6, 9, 6, 8))
+        no_low = pf.Config.with_overrides('{"hn":{"lowMinScore":0,"poolLowMinScore":0}}')
+        self.assertFalse(no_low.accepts_story("hn", 5, 0, old, now))
+        self.assertFalse(no_low.accepts_story("HN Pool", 5, 0, old, now))
         self.assertTrue(c.has_traction("r/Baking", 30000, 0) and not c.has_traction("r/Baking", 29999, 9000))
         self.assertTrue(c.passes_photo_gate("space", 10) and not c.passes_photo_gate("photo", 2999) and c.passes_photo_gate("photo", 3000))
         ov = pf.Config.with_overrides('{"noSandbox":true,"reddit":{"subs":["rust"],"subMinPoints":{"rust":9}}}')
@@ -342,16 +354,23 @@ class PosyfeedTests(unittest.TestCase):
         cfg = self._cfg()
         cfg.site_url = "https://posyfeed.com"
         cfg.reddit_handmade = {"Pottery": 4000}
+        now = 1_797_484_226_420 + 6 * 3_600_000
         items = [
             self._item("a", "</noscript></script><script>x=1</script>", 9, category="tech"),
             self._item("m", "Wood clock", 7, source="r/Pottery", category="art", points=5000),
             self._item("badcat", "Old", 8, category="art"),
             self._item("p1", "Launch photo", 8, source="r/robotics", tag="photo", points=120),
             self._item("p2", "Viral launch", 8, source="r/robotics", tag="photo", points=4500),
-            self._item("low_ok", "Built a CPU for Doom", 8, source="hn", category="making", points=1, comments=0),
-            self._item("low_hold", "Decent 1pt post", 7, source="hn", category="tech", points=2, comments=0),
+            self._item("low_ok", "Built a CPU for Doom", 8, source="hn", category="making", points=5, comments=0),
+            self._item("low_unvouched", "Unvouched 2pt post", 9, source="hn", category="tech", points=2, comments=0),
+            self._item("low_young", "Too fresh 6pt post", 9, source="hn", category="tech", points=6, comments=0, posted=now - 3_600_000),
+            self._item("low_hold", "Decent 6pt post", 7, source="hn", category="tech", points=6, comments=0),
+            self._item("pool_ok", "Pool gem", 7, source="HN Pool", category="tech", points=5, comments=0),
+            self._item("pool_low_sc", "Pool weak", 6, source="HN Pool", category="tech", points=10, comments=0),
+            self._item("pool_unvouched", "Pool 2pt", 8, source="HN Pool", category="tech", points=2, comments=0),
+            self._item("pool_traction", "Pool traction", 6, source="HN Pool", category="science", points=25, comments=0),
         ]
-        html_out = pf.render(items, cfg)
+        html_out = pf.render(items, cfg, now=now)
         self.assertEqual(html_out.count("</script>"), 3)
         self.assertEqual(html_out.count("</noscript>"), 2)
         self.assertIn("\\u003c/script\\u003e", html_out)
@@ -376,6 +395,7 @@ class PosyfeedTests(unittest.TestCase):
         data = json.loads(html_out.split('<script type="application/json" id="data">', 1)[1].split("</script>", 1)[0])
         self.assertEqual(data["halfLife"], 14)
         self.assertTrue(data["updated"])
+        by_id = {r["id"]: r for r in data["items"]}
         shown = json.dumps(data["items"], separators=(",", ":"))
         removed = json.dumps(data["removed"], separators=(",", ":"))
         self.assertIn('"m"', shown)
@@ -385,8 +405,21 @@ class PosyfeedTests(unittest.TestCase):
         self.assertNotIn('"p1"', shown)
         self.assertIn("photo needs 3000+ upvotes", removed)
         self.assertIn('"low_ok"', shown)
-        self.assertNotIn('"low_hold"', shown)
-        self.assertNotIn('"low_hold"', removed)
+        self.assertEqual(by_id["low_ok"]["score"], 6)
+        self.assertIn('"pool_ok"', shown)
+        self.assertEqual(by_id["pool_ok"]["score"], 6)
+        self.assertIn('"pool_traction"', shown)
+        self.assertEqual(by_id["pool_traction"]["score"], 6)
+        for hidden in ("low_unvouched", "low_young", "low_hold", "pool_low_sc", "pool_unvouched"):
+            self.assertNotIn(f'"{hidden}"', shown)
+            self.assertNotIn(f'"{hidden}"', removed)
+        # Low-point HN rank cap keeps a score-9 low-HN post below a score-7 vouched post at the same timestamp
+        cap_items = [
+            self._item("vouched", "Vouched 7", 7, source="hn", category="tech", points=50, comments=10),
+            self._item("low9", "Low 9", 9, source="hn", category="tech", points=6, comments=0),
+        ]
+        cap_data = json.loads(pf.render(cap_items, cfg, now=now).split('<script type="application/json" id="data">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual([(r["id"], r["score"]) for r in cap_data["items"]], [("vouched", 7), ("low9", 6)])
 
         # Category mixing avoids back-to-back repeats while another category remains, and handles single-category feeds
         mix_items = [
@@ -536,6 +569,94 @@ class PosyfeedTests(unittest.TestCase):
         self.assertEqual(len(defaults_cfg.feeds), 49)
         for name in ("HN Pool", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
             self.assertIn(name, defaults_cfg.feeds)
+
+    def test_hn_algolia_bisection_dead_pruning_and_pool_priority(self):
+        cfg = self._cfg()
+        now = 1_800_000_000_000
+        seen_urls = []
+
+        def fake_get(url):
+            seen_urls.append(url)
+            if "points%3E%3D5%2Cpoints%3C25" in url:
+                m = re.search(r"created_at_i%3E(\d+)%2Ccreated_at_i%3C%3D(\d+)", url)
+                a, b = int(m[1]), int(m[2])
+                if b - a > 4 * 86_400:
+                    return json.dumps({"nbHits": 1500, "hits": [{"objectID": "1", "title": "Trunc", "url": "https://e.com/1", "created_at_i": a + 10, "points": 6, "num_comments": 0}]})
+                oid = "101" if a < (now // 1000) - 4 * 86_400 else "102"
+                return json.dumps({"nbHits": 1, "hits": [{"objectID": oid, "title": f"Low {oid}", "url": f"https://e.com/{oid}", "created_at_i": a + 10, "points": 6, "num_comments": 0}]})
+            if "points%3E%3D25" in url:
+                return json.dumps({"nbHits": 1, "hits": [{"objectID": "200", "title": "High 200", "url": "https://e.com/200", "created_at_i": now // 1000 - 100, "points": 40, "num_comments": 5}]})
+            return json.dumps({"nbHits": 0, "hits": []})
+
+        orig_get = pf.http_get
+        pf.http_get = fake_get
+        try:
+            got = pf.scrape_hn_algolia(cfg, now)
+        finally:
+            pf.http_get = orig_get
+        self.assertEqual(sorted(s["id"] for s in got), ["hn_101", "hn_102", "hn_200"])
+        self.assertEqual(sum(1 for u in seen_urls if "points%3E%3D5%2Cpoints%3C25" in u), 3)
+
+        # run_once: drops confirmed-dead HN/Pool stories, updates surviving suspects, prefers HN Pool over hn on tie, and fails safe on Algolia errors
+        st_path = str(self.dir / "items.json")
+        out_path = str(self.dir / "index.html")
+        t_now = pf.now_ms()
+        old = t_now - 5 * 3_600_000
+        young = t_now - 30 * 60_000
+        st = pf.State(
+            judged={"hn_10": old, "hn_11": old, "hn_12": old},
+            items=[
+                self._item("hn_10", "Dead story", 8, source="hn", category="tech", points=6, comments=0, ts=old, posted=old, commentsUrl="https://news.ycombinator.com/item?id=10"),
+                self._item("hn_11", "Downvoted story", 8, source="hn", category="tech", points=6, comments=0, ts=old, posted=old, commentsUrl="https://news.ycombinator.com/item?id=11"),
+                self._item("hn_12", "Dead pool story", 7, source="HN Pool", category="tech", points=8, comments=0, ts=old, posted=old, commentsUrl="https://news.ycombinator.com/item?id=12"),
+            ],
+        )
+        st.save(st_path)
+        cfg2 = self._cfg()
+        cfg2.state, cfg2.output = st_path, out_path
+        scraped = [
+            pf.make_story("hn_20", "Shared low item", "https://e.com/20", "https://news.ycombinator.com/item?id=20", "hn", old, 6, 0),
+            pf.make_story("hn_20", "Shared low item", "https://e.com/20", "https://news.ycombinator.com/item?id=20", "HN Pool", old, 7, 1),
+            pf.make_story("hn_21", "Too young low item", "https://e.com/21", "https://news.ycombinator.com/item?id=21", "HN Pool", young, 8, 0),
+            pf.make_story("hn_22", "Unvouched pool item", "https://e.com/22", "https://news.ycombinator.com/item?id=22", "HN Pool", old, 3, 0),
+        ]
+
+        def fake_verify_get(url):
+            self.assertIn("story_10", url)
+            self.assertIn("story_11", url)
+            self.assertIn("story_12", url)
+            return json.dumps({"hits": [{"objectID": "11", "title": "Downvoted story", "url": "https://e.com", "created_at_i": old // 1000, "points": 3, "num_comments": 0}]})
+
+        def fake_ai(prompt):
+            if "VERY SAME" in prompt:
+                return "[]"
+            arr = json.loads(prompt.split("Headlines:\n", 1)[1])
+            return json.dumps([{"i": r["i"], "vibe": "inspiring", "score": 7, "category": "tech", "tag": "dev", "why": "good"} for r in arr])
+
+        orig_scrape, orig_ai, orig_get = pf.scrape_all, pf.make_ai_runner, pf.http_get
+        pf.scrape_all = lambda _c: [dict(s) for s in scraped]
+        pf.make_ai_runner = lambda _c: fake_ai
+        pf.http_get = fake_verify_get
+        try:
+            pf.run_once(cfg2, None)
+        finally:
+            pf.scrape_all, pf.make_ai_runner, pf.http_get = orig_scrape, orig_ai, orig_get
+        after = pf.State.load(st_path)
+        by_id = {i["id"]: i for i in after.items}
+        self.assertNotIn("hn_10", by_id)
+        self.assertNotIn("hn_12", by_id)
+        self.assertIn("hn_10", after.judged)
+        self.assertEqual(by_id["hn_11"]["points"], 3)
+        self.assertEqual((by_id["hn_20"]["source"], by_id["hn_20"]["points"]), ("HN Pool", 7))
+        self.assertNotIn("hn_21", after.judged)
+        self.assertNotIn("hn_22", after.judged)
+        # Verify dead-check fails safe on HTTP error without dropping live items
+        pf.http_get = lambda _u: (_ for _ in ()).throw(RuntimeError("offline"))
+        try:
+            alive, checked = pf.verify_hn_items([by_id["hn_20"]])
+        finally:
+            pf.http_get = orig_get
+        self.assertEqual((alive, checked), ({}, set()))
 
     def test_schedule_status_and_http_server(self):
         p = pf.period_ms(5.0)

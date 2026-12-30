@@ -40,9 +40,13 @@
       "https://news.ycombinator.com/ask"
     ],
     "crawlDelay": 30000,
-    "minPoints": 15,
+    "minPoints": 25,
     "minComments": 20,
-    "lowMinScore": 8
+    "lowMinPoints": 5,
+    "lowMinAgeHours": 3,
+    "lowMinScore": 8,
+    "poolLowMinScore": 7,
+    "lowMaxRank": 6
   },
   "reddit": {
     "subs": [
