@@ -195,13 +195,26 @@ class PosyfeedTests(unittest.TestCase):
         self.assertIsNone(pf.Cache.load(p, 30.0, True, t + 60_000).get("hn:a", t + 60_000))
 
     def test_feeds_and_algolia(self):
-        rss = '<rss><item><title>El Ni&amp;ntilde;o &amp; Craft</title><link>https://a.example/1</link><pubDate>Tue, 22 Dec 2026 12:00:00 GMT</pubDate><description><![CDATA[<p>A <b>new</b> proof</p><p>The post X appeared first on S.</p>]]></description></item></rss>'
+        rss = (
+            '<rss>'
+            '<item><title>El Ni&amp;ntilde;o &amp; Craft</title><link>https://a.example/1</link><pubDate>Tue, 22 Dec 2026 12:00:00 GMT</pubDate><enclosure url="https://a.example/cover.jpg" type="image/jpeg"/><description><![CDATA[<p>A <b>new</b> proof</p><p>The post X appeared first on S.</p>]]></description></item>'
+            '<item><title><![CDATA[BepiColombo&#039;s arrival]]></title><link>https://a.example/2</link><pubDate>Tue, 22 Dec 2026 13:00:00 GMT</pubDate></item>'
+            '<item><title>Podcast Mirror</title><link>https://a.example/1-audio</link><pubDate>Wed, 23 Dec 2026 12:00:00 GMT</pubDate><enclosure url="https://a.example/ep.mp3" type="audio/mpeg"/></item>'
+            '</rss>'
+        )
         out = pf.parse_feed(rss, "S")
-        self.assertEqual(len(out), 1)
+        self.assertEqual(len(out), 2)
         self.assertEqual(out[0]["title"], "El Niño & Craft")
         self.assertEqual(out[0]["summary"], "A new proof")
-        atom = '<feed><entry><title>Atom</title><link rel="self" href="https://a.example/feed"/><link rel="alternate" href="https://a.example/post"/><updated>2026-12-22T12:00:00Z</updated></entry></feed>'
-        self.assertEqual(pf.parse_feed(atom, "S")[0]["url"], "https://a.example/post")
+        self.assertEqual(out[1]["title"], "BepiColombo's arrival")
+        atom = (
+            '<feed>'
+            '<entry><title>Atom</title><link rel="self" href="https://a.example/feed"/><link rel="alternate" href="https://a.example/post"/><updated>2026-12-22T12:00:00Z</updated></entry>'
+            '<entry><title>Atom Audio</title><link rel="alternate" href="https://a.example/pod"/><link rel="enclosure" type="audio/mpeg" href="https://a.example/pod.mp3"/><updated>2026-12-22T12:00:00Z</updated></entry>'
+            '</feed>'
+        )
+        atom_out = pf.parse_feed(atom, "S")
+        self.assertEqual([x["url"] for x in atom_out], ["https://a.example/post"])
         hf = json.dumps([{"paper": {"id": "2612.41450", "upvotes": 105, "ai_summary": "Short."}, "publishedAt": "2026-12-23T19:00:00.000Z", "title": "Paper", "numComments": 2}])
         hfo = pf.parse_feed(hf, "HF")
         self.assertEqual((hfo[0]["url"], hfo[0]["points"], hfo[0]["comments"]), ("https://huggingface.co/papers/2612.41450", 105, 2))
@@ -584,9 +597,10 @@ class PosyfeedTests(unittest.TestCase):
 
         # Defaults include HN Pool and the verified international feeds
         defaults_cfg = pf.Config.with_overrides("{}")
-        self.assertEqual(len(defaults_cfg.feeds), 49)
-        for name in ("HN Pool", "EEVblog", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
+        self.assertEqual(len(defaults_cfg.feeds), 53)
+        for name in ("HN Pool", "EEVblog", "Ahead of AI", "Netflix TechBlog", "Cloudflare Engineering", "Chips and Cheese", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
             self.assertIn(name, defaults_cfg.feeds)
+        self.assertEqual(defaults_cfg.feeds["ESA"], "https://www.esa.int/rssfeed/Our_Activities/Space_Science")
 
     def test_hn_algolia_bisection_dead_pruning_and_pool_priority(self):
         cfg = self._cfg()

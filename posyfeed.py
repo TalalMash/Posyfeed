@@ -881,6 +881,11 @@ def parse_feed(text, source):
     out = []
     for tag in ("item", "entry"):
         for _, body in _elements(xml, tag):
+            if any((_attr(a, "type") or "").strip().lower().startswith("audio/") for a, _ in _elements(body, "enclosure")) or any(
+                (_attr(a, "rel") or "").strip().lower() == "enclosure" and (_attr(a, "type") or "").strip().lower().startswith("audio/")
+                for a, _ in _elements(body, "link")
+            ):
+                continue
             title = _clean_text(html.unescape(html.unescape(_tag_text(body, "title"))), TITLE_CHARS)
             link, fallback = "", ""
             for attrs, inner in _elements(body, "link"):

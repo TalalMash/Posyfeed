@@ -32,7 +32,7 @@ Defaults are in [defaults.json](defaults.json). Put overrides in `./config.json`
 | `photoMinPoints` | `3000` | Upvote floor for `tag: "photo"` posts on HN/Reddit (`0` disables) |
 | `hn` | 4 pages, `25` pts / `20` comments | HN and HN Pool thresholds, plus `lowMinPoints` (`5`), `lowMinAgeHours` (`3`), `lowMinScore` (`8`), `poolLowMinScore` (`7`), and `lowMaxRank` (`6`) for low-point posts (`0` disables) |
 | `reddit` | 30 subs, score `7`, `200` pts / `80` comments | Subreddits, per-sub overrides, and `handmade` subs routed to `making` |
-| `feeds.sites` | 49 feeds | `{ "Name": "url" }` RSS/Atom/HTML feeds (`""` disables a default) |
+| `feeds.sites` | 53 feeds | `{ "Name": "url" }` RSS/Atom/HTML feeds (`""` disables a default) |
 | `schedule.runsPerDay` / `jitterMinutes` | `5` / `10` | Crawl slots per 24h plus random `0..N` min jitter |
 | `cache.file` / `cache.minutes` | `"crawl-cache.json"` / `60` | Crawl cache path and TTL (`0` disables) |
 | `state` / `output` | `"items.json"` / `"public/index.html"` | State and rendered HTML paths |
