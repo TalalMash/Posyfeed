@@ -597,8 +597,8 @@ class PosyfeedTests(unittest.TestCase):
 
         # Defaults include HN Pool and the verified international feeds
         defaults_cfg = pf.Config.with_overrides("{}")
-        self.assertEqual(len(defaults_cfg.feeds), 53)
-        for name in ("HN Pool", "EEVblog", "Ahead of AI", "Netflix TechBlog", "Cloudflare Engineering", "Chips and Cheese", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
+        self.assertEqual(len(defaults_cfg.feeds), 54)
+        for name in ("HN Pool", "EEVblog", "CNX Software", "Ahead of AI", "Netflix TechBlog", "Cloudflare Engineering", "Chips and Cheese", "ESA", "Max Planck", "ETH Zurich", "Fraunhofer", "Science Japan", "RIKEN", "Make: Japan", "Qiita Electronics", "Zenn", "MONOist", "Heise Make", "Ingenieur.de", "Spektrum", "Scinexx", "MakerPRO", "QbitAI", "EE Times Taiwan"):
             self.assertIn(name, defaults_cfg.feeds)
         self.assertEqual(defaults_cfg.feeds["ESA"], "https://www.esa.int/rssfeed/Our_Activities/Space_Science")
 
