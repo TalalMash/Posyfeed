@@ -28,7 +28,7 @@ Defaults are in [defaults.json](defaults.json). Put overrides in `./config.json`
 | `interests` / `avoid` | built-in | Topics scored `6–10` or pinned to `1` (see `build_prompt` in [posyfeed.py](posyfeed.py)) |
 | `ai` | OpenAI-compatible API | `baseUrl`, `model` (or `OPENAI_MODEL`), `apiKey` / `apiKeyEnv` (default `OPENAI_API_KEY`), `reasoningEffort`, `timeout`, or `command` argv array for a stdin/stdout CLI |
 | `minScore` | `6` | Minimum score (`1–10`) to show |
-| `showDays` / `maxAge` / `halfLife` | `7` / `30` / `14` | Page window, `items.json` retention, and `recent` decay in days |
+| `showDays` / `maxAge` / `halfLife` | `7` / `30` / `7` | Page window, `items.json` retention, and `recent` decay in days |
 | `photoMinPoints` | `3000` | Upvote floor for `tag: "photo"` posts on HN/Reddit (`0` disables) |
 | `hn` | 4 pages, `25` pts / `20` comments | HN and HN Pool thresholds, plus `lowMinPoints` (`5`), `lowMinAgeHours` (`3`), `lowMinScore` (`8`), `poolLowMinScore` (`7`), and `lowMaxRank` (`6`) for low-point posts (`0` disables) |
 | `reddit` | 30 subs, score `7`, `200` pts / `80` comments | Subreddits, per-sub overrides, and `handmade` subs routed to `making` |

@@ -71,6 +71,7 @@ class PosyfeedTests(unittest.TestCase):
     def test_config_defaults_and_overrides(self):
         c = pf.Config.with_overrides("{}")
         self.assertEqual((c.runs_per_day, c.jitter_minutes, c.show_days, c.photo_min_points), (5.0, 10, 7.0, 3000))
+        self.assertEqual(c.half_life_days, 7.0)
         self.assertEqual((c.min_score_for("hn"), c.min_score_for("hn", 5, 0), c.min_score_for("hn", 25, 0), c.min_score_for("HN Pool", 5, 0), c.min_score_for("HN Pool", 25, 0), c.min_score_for("r/rust"), c.min_score_for("r/esp32"), c.min_score_for("r/raspberry_pi"), c.min_score_for("r/electronics"), c.min_score_for("r/robotics"), c.min_score_for("r/coolgithubprojects"), c.min_score_for("r/WeirdWings")), (6, 8, 6, 7, 6, 7, 8, 8, 8, 8, 8, 6))
         self.assertTrue(c.has_source("hn") and c.has_source("Quanta") and c.has_source("r/Baking") and not c.has_source("Hackster"))
         self.assertTrue(c.has_traction("r/esp32", 300, 0) and not c.has_traction("r/esp32", 299, 119))
@@ -181,6 +182,14 @@ class PosyfeedTests(unittest.TestCase):
         st2.prune(30.0, now)
         self.assertEqual([i["id"] for i in st2.items], ["new"])
         self.assertEqual(list(st2.judged.keys()), ["new"])
+
+    def test_recent_decay_moves_old_high_score_down(self):
+        cfg = pf.Config.with_overrides("{}")
+        now = 100 * pf.DAY_MS
+        old = self._item("old", "Old high-score story", 10, posted=now - 7 * pf.DAY_MS)
+        fresh = self._item("fresh", "Fresh lower-score story", 8, posted=now)
+        kept = pf.shown_stories([old, fresh], cfg, now=now)
+        self.assertEqual([pair[1]["id"] for pair in kept], ["fresh", "old"])
 
     def test_cache(self):
         p = str(self.dir / "cache.json")

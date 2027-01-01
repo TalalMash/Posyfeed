@@ -192,7 +192,7 @@
     }
   },
   "maxAge": 30,
-  "halfLife": 14,
+  "halfLife": 7,
   "ai": {
     "baseUrl": "https://api.openai.com/v1",
     "model": "",
